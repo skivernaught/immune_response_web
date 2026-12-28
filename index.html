@@ -144,7 +144,7 @@ if(!strainOk(save.strain))save.strain=0;
 // Touch: swim toward the finger (finger point re-projected into the world every tick)
 // Touch: ultra-tight 28px floating stick whose center is dragged behind the thumb
 // Touch stick = a virtual controller thumbstick: same throw-normalised x/y, same radial dead zone, fed into the exact gamepad movement code
-const STK={r:56,dz:.12,full:.7}; // touch only: the gamepad keeps its own .17 dead zone in pollPad()
+const STK={r:56,dz:.17,turn:45}; // turn: touch heading swing in rad/s (90° in ~35 ms, full U-turn in ~70 ms)
 // ---------- Daily cell (seeded run; not on the menu) ----------
 const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
 const hashStr=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
@@ -369,7 +369,7 @@ let ST={spd:1,hit:7,mag:150,lys:230,vol:1};
 const entry={c:[0,0,0],p:0};const LETTERS='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 try{const li=localStorage.getItem(LI);if(li&&/^[A-Z]{3}$/.test(li))entry.c=[...li].map(c=>c.charCodeAt(0)-65);}catch(e){}
 let CX=0,CY=0,beat=0,poreScale=1,lastBeatP=0,playerPulse=0;
-const cam={x:W/2,y:H/2,z:1,t:0,kx:0,ky:0,lx:0,ly:0};
+const cam={x:W/2,y:H/2,z:1,t:0,kx:0,ky:0};
 // Touch: aim for roughly the desktop's on-screen size (~1 css px per world unit) but keep at least ~380 (normal) / ~330 (close) world units across the short side, so threats are never hidden right beside you.
 const TZ=[0,.95,1.1],TZC=[0,380,330];
 function zoomNow(){const zf=Math.max(pb.w/(W+60),pb.h/(H+60));if(touch.used&&OPT.zm>0){const sm=Math.min(pb.w,pb.h),zp=Math.max(zf,Math.min(TZ[OPT.zm],sm/TZC[OPT.zm]));return zf+(zp-zf)*cam.t;}const zp=Math.max(zf*(touch.used?1.12:1.32),Math.min(pb.w,pb.h)/(touch.used?800:680),pb.h/(H+40),pb.w/(W+40));return zf+(zp-zf)*cam.t;}
@@ -750,8 +750,15 @@ function updatePlayer(dt){
     P.x+=(P.vx+CX)*dt;P.y+=(P.vy+CY)*dt;
   }else{
     if(ix||iy){const m=Math.hypot(ix,iy);ix/=m;iy/=m;}else if(touch.on){ix=touch.rx||0;iy=touch.ry||0;}else{ix=pad.x;iy=pad.y;}
-    {const hasInput=ix||iy,reverse=hasInput&&(touch.on?(ix*P.vx+iy*P.vy)<.5*Math.hypot(ix,iy)*Math.hypot(P.vx,P.vy):(ix*P.vx+iy*P.vy)<0),tch=touch.on||(touch.used&&!pad.on&&!keys.size);
-     const rate=reverse?70:hasInput?34:48,f=1-Math.exp(-rate*dt);P.vx+=(ix*MS-P.vx)*f;P.vy+=(iy*MS-P.vy)*f;}
+    {const hasInput=ix||iy,reverse=hasInput&&(ix*P.vx+iy*P.vy)<0,tch=touch.on||(touch.used&&!pad.on&&!keys.size);
+     const flip=hasInput&&Math.hypot(P.vx,P.vy)>40&&(ix*P.vx+iy*P.vy)<-.866*Math.hypot(ix,iy)*Math.hypot(P.vx,P.vy); // >150°: keep the instant snap-back
+     if(touch.on&&hasInput&&!flip){
+       // touch steering: speed ramps exactly as before, but the heading swings straight toward the stick
+       // at STK.turn rad/s instead of blending through a slower, wider arc, so turns are tight and never cost speed
+       const tm=Math.min(1,Math.hypot(ix,iy)),th=Math.atan2(iy,ix),sp=Math.hypot(P.vx,P.vy),nsp=sp+(tm*MS-sp)*(1-Math.exp(-34*dt));
+       let h=th;if(sp>=40){h=Math.atan2(P.vy,P.vx);let da=th-h;da=(da+Math.PI*3)%TAU-Math.PI;const mx=STK.turn*dt;h+=Math.abs(da)<=mx?da:Math.sign(da)*mx;}
+       P.vx=Math.cos(h)*nsp;P.vy=Math.sin(h)*nsp;}
+     else{const rate=reverse?70:hasInput?34:48,f=1-Math.exp(-rate*dt);P.vx+=(ix*MS-P.vx)*f;P.vy+=(iy*MS-P.vy)*f;}}
     P.x+=(P.vx+CX)*dt;P.y+=(P.vy+CY)*dt;
   }
   if(!swimMode())swim.h=P.a;
@@ -1531,7 +1538,7 @@ function joyCreate(){if(joyMgr||!window.nipplejs)return;
   joyMgr=nipplejs.create({zone:joyEl,mode:'dynamic',size:STK.r*2,color:'white',follow:true,threshold:.1,fadeTime:90,restOpacity:.5,multitouch:false,maxNumberOfJoysticks:1});
   joyMgr.on('start',()=>{touch.on=true;touch.nj=true;touch.rx=touch.ry=0;touch.rim=false;touch.t0=performance.now();});
   joyMgr.on('move',ev=>{const d=ev&&ev.data;if(!d||!d.vector)return;let x=d.vector.x,y=-d.vector.y;const m=Math.hypot(x,y);
-    if(m<STK.dz){x=y=0;}else{const k=Math.min(1,(m-STK.dz)/(STK.full-STK.dz))/m;x*=k;y*=k;} // shorter throw than a pad: small flicks reach full speed
+    if(m<STK.dz){x=y=0;}else{const k=Math.min(1,(m-STK.dz)/(1-STK.dz))/m;x*=k;y*=k;} // identical to pollPad()
     touch.on=true;touch.rx=x;touch.ry=y;if(x||y)touch.moved=true;
     const t=Math.hypot(x,y);if(t>.97&&!touch.rim){touch.rim=true;HX.play('tick',250);}else if(t<.85)touch.rim=false;});
   joyMgr.on('end',()=>{touch.on=false;touch.rx=touch.ry=0;});}
@@ -1639,9 +1646,8 @@ function loop_(now){
   {const playing=state==='play'||state==='clearing'||state==='fail'||state==='over';cam.t+=((playing?1:.55)-cam.t)*Math.min(1,dt*3);
    const Z=zoomNow();cam.z=Z/Math.max(pb.w/(W+60),pb.h/(H+60));const hw=pb.w/(2*Z),hh=pb.h/(2*Z);
    let tx=W/2+Math.sin(time*.06)*W*.22,ty=H/2+Math.cos(time*.045)*H*.18;
-   if(touch.used&&playing&&alive){const lk=Math.min(1,dt*5);cam.lx+=(clamp(P.vx*.14,-hw*.28,hw*.28)-cam.lx)*lk;cam.ly+=(clamp(P.vy*.14,-hh*.28,hh*.28)-cam.ly)*lk;}else{cam.lx*=.9;cam.ly*=.9;}
-   if(playing){tx=cam.x;ty=cam.y;if(alive){const PX=P.x+(touch.used?cam.lx:0),PY=P.y+(touch.used?cam.ly:0),bx=touch.used?hw*.1:hw*.2,byT=touch.used?hh*.1:hh*.2,byB=touch.used?hh*.06:hh*.2;if(PX>cam.x+bx)tx=PX-bx;else if(PX<cam.x-bx)tx=PX+bx;if(PY>cam.y+byB)ty=PY-byB;else if(PY<cam.y-byT)ty=PY+byT;}}
-   OSx=Math.max(50,hw*.6),OSt=Math.max(40,hh*.5),cxT=touch.used&&playing?clamp(tx,Math.min(W/2,hw-OSx),Math.max(W/2,W-hw+OSx)):hw*2>=W+60?W/2:clamp(tx,hw-30,W-hw+30),OSb=touch.used&&playing?Math.max(160,hh*.56+12):30,cyT=touch.used&&playing?clamp(ty,Math.min(H/2,hh-OSt),Math.max(H/2,H-hh+OSb)):hh*2>=H+60?H/2:clamp(ty,hh-30,H-hh+30),cr=playing&&alive?Math.min(1,dt*(touch.used?18:20)):Math.min(1,dt*6);
+   if(playing){tx=cam.x;ty=cam.y;if(alive){const bx=touch.used?hw*.1:hw*.2,byT=touch.used?hh*.1:hh*.2,byB=touch.used?hh*.06:hh*.2;if(P.x>cam.x+bx)tx=P.x-bx;else if(P.x<cam.x-bx)tx=P.x+bx;if(P.y>cam.y+byB)ty=P.y-byB;else if(P.y<cam.y-byT)ty=P.y+byT;}}
+   OSx=Math.max(50,hw*.6),OSt=Math.max(40,hh*.5),cxT=touch.used&&playing?clamp(tx,Math.min(W/2,hw-OSx),Math.max(W/2,W-hw+OSx)):hw*2>=W+60?W/2:clamp(tx,hw-30,W-hw+30),OSb=touch.used&&playing?Math.max(160,hh*.56+12):30,cyT=touch.used&&playing?clamp(ty,Math.min(H/2,hh-OSt),Math.max(H/2,H-hh+OSb)):hh*2>=H+60?H/2:clamp(ty,hh-30,H-hh+30),cr=playing&&alive?Math.min(1,dt*(touch.used?9:20)):Math.min(1,dt*6);
    cam.x+=(cxT-cam.x)*cr;cam.y+=(cyT-cam.y)*cr;
    const kd=Math.exp(-dt*9);cam.kx*=kd;cam.ky*=kd;}
   const target=state==='play'?clamp((feverT>0?.3:0)+.12+eCount/240*.6+Math.log10(mult+1)/3*.45+Math.min(T,60)/600+(boss.on?.2:0),.1,1):state==='title'||state==='map'||state==='lab'?.3:.06;
