@@ -383,7 +383,7 @@ function setOrgan(o){organ=o;pal=ORGANS[o];organArt(o);SCOL[4]=TINT[o];A.key=pal
 // ================= spawning helpers =================
 function spark(x,y,vx,vy,life,col){const i=sCur;sCur=(sCur+1)%SMAX;sx[i]=x;sy[i]=y;svx[i]=vx;svy[i]=vy;sl[i]=sml[i]=life;sc[i]=col===255?7+(Math.random()*6|0):col;}
 function burst(x,y,n,v0,v1,life,col){n=Math.min(48,HEAVY()?Math.ceil(n*.35):n);for(let i=0;i<n;i++){const a=R()*TAU,v=rnd(v0,v1);spark(x,y,Math.cos(a)*v,Math.sin(a)*v,life*rnd(.5,1.1),col);}}
-function calloutChain(x,y,s,c,z){for(const o of TXT)if(o.ch&&o.t>0){o.s=s;o.c=c;o.z=Math.max(o.z,z);o.t=1.3;return;}callout(x,y,s,c,z);TXT[(txCur+TXT.length-1)%TXT.length].ch=1;}
+function calloutChain(x,y,s,c,z){for(const o of TXT)if(o.ch&&o.t>0){o.s=s;o.c=c;o.z=Math.max(o.z,z);o.t=1.3;o.x=clamp(x,180,W-180);o.y=clamp(y,60,H-40);return;}callout(x,y,s,c,z);TXT[(txCur+TXT.length-1)%TXT.length].ch=1;}
 function callout(x,y,s,c,z){for(let n=0;n<4;n++){let hit=false;for(const q of TXT)if(q.t>.4&&Math.abs(q.y-y)<(q.z+z)*.55&&Math.abs(q.x-x)<260){hit=true;break;}if(!hit)break;y-=(z+8);}const o=TXT[txCur];txCur=(txCur+1)%TXT.length;o.t=1.3;o.ch=0;o.x=clamp(x,180,W-180);o.y=clamp(y,60,H-40);o.s=s;o.c=c;o.z=z;}
 function shock(x,y,r,k){const i=wCur;wCur=(wCur+1)%WMAX;wx[i]=x;wy[i]=y;wt[i]=0;wr[i]=r;wkd[i]=k||0;}
 function spawnEnemy(x,y,delay){
@@ -483,7 +483,7 @@ function startStage(i){
 function goStage(i){cs=i;if(i%3===0){setOrgan(Math.floor(i/3));state='chart';overT=0;}else startStage(i);}
 function quitToMenu(){paused=false;alive=false;es.fill(0);Vs.fill(0);Ls.fill(0);qs.fill(0);boss.on=false;eCount=vCount=lCount=0;cv.classList.remove('play');if(mode==='campaign'){state='map';mapRow=0;mapIdx=cs;}else{state='title';}}
 function killEnemy(j,sp){if(sp>1)burst(ex[j],ey[j],1,50,200,.25,2);spawnEnergy(ex[j],ey[j]);es[j]=0;eCount--;}
-function startFever(d){feverT=Math.max(feverT,d);feverMax=feverT;A.fever=true;callout(P.x,P.y-80,'FLOW STATE','#ffb84a',36);A.feverStart();HX.play('success');}
+function startFever(d){feverT=Math.max(feverT,d);feverMax=feverT;A.fever=true;callout(P.x,P.y-80,'HYPER-IMMUNE','#ffb84a',36);A.feverStart();HX.play('success');}
 function graze(x,y,f){
   R2.graze++;mult+=1;multPulse=1;score+=25*mult;feverRing=Math.min(1,feverRing+f);
   const a=ARC[arcCur];arcCur=(arcCur+1)%ARC.length;a.t=.16;a.x=x;a.y=y;
@@ -505,17 +505,18 @@ function lyse(i){
   for(let j=0;j<VMAX;j++)if(Vs[j]&&Math.hypot(Vx[j]-x,Vy[j]-y)<BR+VR*.5)inject(j,ch+1);
   if(ch>=5)GKit.ach('ir.chain5');if(k>=50)GKit.ach('ir.totalflush');
   const pts=k*10*mult*ch;kills+=k;score+=pts;R2.chain=Math.max(R2.chain,ch);R2.burst=Math.max(R2.burst,k);if(prism)R2.prism++;
-  if(ch>1){mult+=ch*2;multPulse=1;calloutChain(x,y-58,'x'+ch,ch>=3?`hsl(${time*400%360},100%,64%)`:'#7ff6ff',30+Math.min(5,ch)*5);}
-  if(prism){for(let n=0;n<3;n++)spawnEnergy(x+rnd(-30,30),y+rnd(-30,30),1);callout(x,y-100,'MEGA RELEASE','#ffd23a',50);startFever(6);burst(x,y,20,260,1000,.45,255);}
+  if(ch>1){mult+=ch*2;multPulse=1;calloutChain(x,y-58,'x'+ch+' '+(ch>=6?'CYTOKINE STORM':['','','PULSE','SURGE','CASCADE','OVERDRIVE'][ch]),ch>=3?`hsl(${time*400%360},100%,64%)`:'#7ff6ff',30+Math.min(5,ch)*5);}
+  if(prism){for(let n=0;n<3;n++)spawnEnergy(x+rnd(-30,30),y+rnd(-30,30),1);callout(x,y-100,'ENZYME NOVA','#ffd23a',50);startFever(6);burst(x,y,20,260,1000,.45,255);}
   burst(x,y,14,320,900,.3,ch>=2?255:2);
   shock(x,y,BR,prism?7:Math.min(7,(ch-1)*2));if(ch>=2||prism)psy=Math.min(1.2,psy+.16*ch+(prism?.7:0));gridForce(x,y,BR+100,520+k*4+ch*80+(prism?400:0));
   shake=Math.min(30,Math.max(shake,8+k*.35+ch*3));
   {const dx=P.x-x,dy=P.y-y,d=Math.hypot(dx,dy)+1,m=Math.min(24,6+k*.35+ch*2);cam.kx+=dx/d*m;cam.ky+=dy/d*m;}
   if(ch===1&&(k>=25||prism)&&hitstop<=0)hitstop=.022; // one tiny tap on a big first burst, never stacked
   if(ch>=3)chainSlowT=.35; // x3+ chains ease into bullet-time instead of freezing
-  if(k>=50)callout(x,y-16,k+' CLEARED · TOTAL FLUSH','#ff5ad0',46);
-  else if(k>=25)callout(x,y-16,k+' CLEARED · BIG RELEASE','#ffd23a',40);
-  else if(k>=10)callout(x,y-16,k+' CLEARED','#7ff6ff',34);
+  if(ch===1||k>=25){ // during chains the escalating chain word is the hero callout
+    if(k>=50)callout(x,y-16,k+' TOTAL PURGE','#ff5ad0',46);
+    else if(k>=25)callout(x,y-16,k+' MASS PURGE','#ffd23a',40);
+    else if(k>=10)callout(x,y-16,k+' PURGED','#7ff6ff',34);}
   if((k>=10||ch>=2)&&pts>0)callout(x,y+30,'+'+fmt(pts),k>=25||ch>=4?'#fff6c0':'#e8fffb',k>=25||ch>=4?34:26);
   if(mode==='campaign'&&state==='play'){
     if(boss.on){
@@ -1189,11 +1190,17 @@ function drawMissions(cx,y,w,u,live){
   return h;
 }
 function medals(cx,cy,n,r,anim){for(let i=0;i<3;i++){const k=anim?easeBack((scrT-.35-i*.16)/.3):1;if(i<n&&k<=0)continue;const rr_=i<n?r*Math.max(.01,k):r;ctx.beginPath();ctx.arc(cx+(i-1)*r*2.6,cy,rr_,0,TAU);if(i<n){ctx.fillStyle='#ffd23a';ctx.shadowColor='#ff9a1f';ctx.shadowBlur=8;ctx.fill();ctx.shadowBlur=0;}else{ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.2;ctx.stroke();}}}
-function drawOverlay(){const PBY=pb.y;if(!paused&&state!=='play'&&state!=='clearing'&&!(ch>cw*1.1)&&ch<560)pb.y=safe.t+10;try{drawOverlay_();}finally{pb.y=PBY;}}
+// landscape phones: each screen's content block [top,bottom] (relative to pb.y) is centred vertically in the usable area
+const SHORT_SPAN={title:[-8,268],clear:[14,287],fail:[23,214],over:[18,241],lab:[10,271]};
+function drawOverlay(){const PBY=pb.y;
+  if(!(ch>cw*1.1)&&ch<560){const topY=Math.max(safe.t,12),usableH=ch-Math.max(safe.b,14)-topY,inPlay=state==='play'||state==='clearing';
+    const sp=paused&&inPlay?(mode==='campaign'?[20,335]:[20,182]):!inPlay?SHORT_SPAN[state]:null;
+    if(sp)pb.y=topY+Math.max(0,(usableH-(sp[1]-sp[0]))/2)-sp[0];else if(!inPlay)pb.y=safe.t+10;}
+  try{drawOverlay_();}finally{pb.y=PBY;}}
 function drawOverlay_(){
-  const port=ch>cw*1.1,short=!port&&ch<560,cx=port?cw/2:view.ox+W*view.s/2,cy=port?ch/2:view.oy+H*view.s/2,u=short?clamp(ch/760,.36,.8):port?clamp(Math.min(cw/520,(ch-120)/820),.36,1.35):clamp(view.s,.36,1.2),colSp=port?cw/5.3:250*u,pulse=.6+.4*Math.sin(performance.now()/240),UW=cw-safe.l-safe.r,SLX=safe.l+UW*.27,SRX=safe.l+UW*.75;
+  const port=ch>cw*1.1,short=!port&&ch<560,cx=port?cw/2:view.ox+W*view.s/2,cy=port?ch/2:view.oy+H*view.s/2,u=short?clamp(ch/760,.36,.8):port?clamp(Math.min(cw/520,(ch-120)/820),.36,1.35):clamp(view.s,.36,1.2),colSp=port?cw/5.3:250*u,pulse=.6+.4*Math.sin(performance.now()/240),padX=Math.max(safe.l,safe.r,24),boxW=Math.min(cw-padX*2,740),boxL=cw/2-boxW/2,colGap=24,colW=(boxW-colGap)/2,UW=boxW,SLX=boxL+colW/2,SRX=boxL+colW+colGap+colW/2;
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textBaseline='middle';
-  if(state==='title'&&short){const u=clamp(ch/700,.36,.8),lx=SLX,top=pb.y+6,bh=Math.max(46,58*u),gap=bh+8,bw=Math.min(UW*.42,380);
+  if(state==='title'&&short){const u=clamp(ch/700,.36,.8),lx=SLX,top=pb.y+6,bh=Math.max(46,58*u),gap=bh+8,bw=Math.min(colW,300);
     focusDim(.42);ctx.globalAlpha=.4;gt2('v'+VERSION,cw-safe.r-14,safe.t+14,11,'#cfe8e2',0,700,'right');ctx.globalAlpha=1;logo(lx,top+40*u,84*u,'#ff2fd0');
     let yb=top+40*u+84*u*.62+bh/2+12;const st=STRAINS[save.strain];
     button('Campaign',lx,yb,bw,bh,menuIdx===0,()=>{menuIdx=0;confirm();},'5 organs · 15 cells');yb+=gap;
@@ -1201,7 +1208,7 @@ function drawOverlay_(){
     button('\u25c0  Lens: '+LENS[save.lens].n+'  \u25b6',lx,yb,bw,bh,menuIdx===2,()=>{menuIdx=2;cycleLens(1);},'Lens');yb+=gap*.88;
      button('Leaderboard',lx,yb,bw*.62,Math.max(40,bh*.8),menuIdx===3,()=>{menuIdx=3;state='board';});
     const rx=SRX;drawBoard(rx,top+60,Math.min(14,(ch-top-120)/14));
-    if(touch.used){const sy=ch-safe.b-28;hits.push({x:rx-75,y:sy-22,w:150,h:44,fn:()=>toggleMute()});gt2(A.muted?'\u266a sound off':'\u266a sound on',rx,sy,15,'#cfe8e2',0,700);}
+    if(touch.used){const sy=Math.min(ch-safe.b-28,yb);hits.push({x:rx-75,y:sy-22,w:150,h:44,fn:()=>toggleMute()});gt2(A.muted?'\u266a sound off':'\u266a sound on',rx,sy,15,'#cfe8e2',0,700);}
   }
   else if(state==='title'){const u=port?clamp(Math.min(cw/560,(ch-120)/860),.36,1.35):clamp(view.s,.36,1.2);
     focusDim(.42);ctx.globalAlpha=.4;gt2('v'+VERSION,cw-safe.r-14,safe.t+16,11,'#cfe8e2',0,700,'right');ctx.globalAlpha=1;
