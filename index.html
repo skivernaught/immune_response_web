@@ -144,7 +144,9 @@ if(!strainOk(save.strain))save.strain=0;
 // Touch: swim toward the finger (finger point re-projected into the world every tick)
 // Touch: ultra-tight 28px floating stick whose center is dragged behind the thumb
 // Touch stick = a virtual controller thumbstick: same throw-normalised x/y, same radial dead zone, fed into the exact gamepad movement code
-const STK={r:56,dz:.17,turn:45}; // turn: touch heading swing in rad/s (90° in ~35 ms, full U-turn in ~70 ms)
+const STK={r:56,dz:.17,turn:45};
+// touch draws the ship 1.45x larger, so its hit radius grows to match: death when a particle meets the ship's solid body (~1.5 units of grace, like desktop)
+const HITB=4; // turn: touch heading swing in rad/s (90° in ~35 ms, full U-turn in ~70 ms)
 // ---------- Daily cell (seeded run; not on the menu) ----------
 const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
 const hashStr=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
@@ -788,13 +790,13 @@ function updateLyso(dt){
     cur(Lx[i],Ly[i]);Lx[i]+=(Lvx[i]+CX*.3)*dt;Ly[i]+=(Lvy[i]+CY*.3)*dt;const m=Lr[i]+14;
     if(Lx[i]<m&&Lvx[i]<0||Lx[i]>W-m&&Lvx[i]>0)Lvx[i]=-Lvx[i];if(Ly[i]<m&&Lvy[i]<0||Ly[i]>H-m&&Lvy[i]>0)Lvy[i]=-Lvy[i];
     if(Lg[i]>0)Lg[i]-=dt;
-    if(s===2&&alive&&state==='play'&&d<Lr[i]+ST.hit-1){die();return;}
+    if(s===2&&alive&&state==='play'&&d<Lr[i]+ST.hit-1+(touch.used?HITB:0)){die();return;}
     if(s===2&&alive&&state==='play'&&d<Lr[i]+ST.hit+34&&Lg[i]<=0){Lg[i]=.6;graze(Lx[i],Ly[i],.12);}
   }
 }
 function updateEnemies(dt){
   const maxSp=(150+175*Math.min(1,T/170))*dp.sp,ms2=maxSp*maxSp,ACC=1300,SEP=15,SEP2=SEP*SEP,AL2=26*26;
-  const live=alive&&state==='play',kr=10.5+ST.hit,hv=HEAVY();let near=0,nd=1e9,ni=-1;if(packCD>0)packCD-=dt;
+  const live=alive&&state==='play',kr=10.5+ST.hit+(touch.used?HITB:0),hv=HEAVY();let near=0,nd=1e9,ni=-1;if(packCD>0)packCD-=dt;
   for(let i=0;i<EMAX;i++){const s=es[i];if(!s)continue;
     if(s===1){et[i]-=dt;if(et[i]<=0){es[i]=2;}continue;}
     let dx=P.x-ex[i],dy=P.y-ey[i];const d=Math.hypot(dx,dy)+.001;dx/=d;dy/=d;
