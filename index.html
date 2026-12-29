@@ -204,7 +204,7 @@ if(!strainOk(save.strain))save.strain=0;
 // Touch: swim toward the finger (finger point re-projected into the world every tick)
 // Touch: ultra-tight 28px floating stick whose center is dragged behind the thumb
 // Touch stick = a virtual controller thumbstick: same throw-normalised x/y, same radial dead zone, fed into the exact gamepad movement code
-const STK={r:56,dz:.09,turn:62,exp:1.25,acc:58,full:.72};
+const STK={r:56,dz:.09,turn:62,exp:1.25,acc:58,full:1};
 // Touch has no physical gate, so a thumb sweeping circles drifts inside the rim and the ship used to slow mid-loop.
 // Virtual rim: full speed at ~62% tilt. Sweep hold: while the thumb is swinging around fast, keep full speed.
 const SW={la:0,lt:0,om:0};
@@ -832,16 +832,19 @@ let hits=[];let scrState='',scrT=9,pressFx={t:-9,x:0,y:0,w:0,h:0};const easeOut=
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();cv.focus();A.init();if(e.pointerType!=='mouse'&&!touch.used){touch.used=true;vigC=null;}
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(e.pointerType!=='mouse'&&!((state==='play'||state==='clearing')&&!paused&&alive))touch.pend=e.pointerId; // a finger that taps Retry and stays down becomes the stick
   if(paused)for(const sl of SLD)if(x>=sl.x0-18&&x<=sl.x1+18&&Math.abs(y-sl.y)<sl.h/2){volDrag={s:sl,id:e.pointerId};sl.set(clamp((x-sl.x0)/(sl.x1-sl.x0),0,1));try{cv.setPointerCapture(e.pointerId)}catch(_){}HX.play('tick');return;}
   for(let i=hits.length-1;i>=0;i--){const h=hits[i];if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){if(h.w<cw*.9){pressFx={t:performance.now(),x:h.x,y:h.y,w:h.w,h:h.h,px:x,py:y};HX.play('tick');}h.fn();return;}}
   if(swimMode()&&e.pointerType!=='mouse'&&(state==='play'||state==='clearing')&&!paused&&alive){swim.t.set(e.pointerId,x<cw/2?-1:1);if(!swim.go){swim.go=true;swim.h=P.a;}try{cv.setPointerCapture(e.pointerId)}catch(_){}return;}
-  if(touch.on&&e.pointerId!==touch.id&&e.pointerType!=='mouse'&&(state==='play'||state==='clearing'))return; // extra fingers / palm: ignored
+  if(touch.on&&e.pointerId!==touch.id&&e.pointerType!=='mouse'&&(state==='play'||state==='clearing')&&performance.now()-(touch.lm||0)<250)return; // a second finger while the stick is moving: ignored (a stale stick is taken over)
   if(e.pointerType!=='mouse'&&(y>ch-safe.b-26||y<safe.t+16))return; // system swipe zones (home bar / notification pull) belong to iOS
-  if((state==='play'||state==='clearing')&&!paused&&alive){touch.on=true;touch.id=e.pointerId;touch.ax=x;touch.ay=y;touch.kx=touch.ky=0;touch.rim=false;touch.lx=x;touch.ly=y;touch.pdx=touch.pdy=0;touch.vx=touch.vy=0;touch.rx=touch.ry=0;touch.moved=false;touch.t0=performance.now();touch.et=e.timeStamp;touch.fs=0;touch.sx=x;touch.sy=y;try{cv.setPointerCapture(e.pointerId)}catch(_){}return;}
+  if((state==='play'||state==='clearing')&&!paused&&alive){touch.pend=null;touch.lm=performance.now();SW.lt=0;SW.om=0;touch.on=true;touch.id=e.pointerId;touch.ax=x;touch.ay=y;touch.kx=touch.ky=0;touch.rim=false;touch.lx=x;touch.ly=y;touch.pdx=touch.pdy=0;touch.vx=touch.vy=0;touch.rx=touch.ry=0;touch.moved=false;touch.t0=performance.now();touch.et=e.timeStamp;touch.fs=0;touch.sx=x;touch.sy=y;try{cv.setPointerCapture(e.pointerId)}catch(_){}return;}
   if(paused){paused=false;return;}
   if(state==='chart'||state==='fail'||state==='over'||state==='victory')confirm();
 });
-cv.addEventListener('pointermove',e=>{if(volDrag&&e.pointerId===volDrag.id){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,sl=volDrag.s,v=clamp((x-sl.x0)/(sl.x1-sl.x0),0,1);const st=Math.round(v*20);if(st!==volDrag.st){volDrag.st=st;HX.play('tick');}sl.set(st/20);return;}if(!touch.on||e.pointerId!==touch.id)return;e.preventDefault();
+cv.addEventListener('pointermove',e=>{if(volDrag&&e.pointerId===volDrag.id){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,sl=volDrag.s,v=clamp((x-sl.x0)/(sl.x1-sl.x0),0,1);const st=Math.round(v*20);if(st!==volDrag.st){volDrag.st=st;HX.play('tick');}sl.set(st/20);return;}if(!touch.on&&touch.pend===e.pointerId&&(state==='play'||state==='clearing')&&!paused&&alive){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    touch.pend=null;touch.on=true;touch.id=e.pointerId;touch.ax=x;touch.ay=y;touch.rx=touch.ry=0;touch.rim=false;touch.moved=false;touch.t0=performance.now();SW.lt=0;SW.om=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}}
+  if(!touch.on||e.pointerId!==touch.id)return;e.preventDefault();touch.lm=performance.now();
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;touch.sx=x;touch.sy=y;
   let dx=x-touch.ax,dy=y-touch.ay;const d=Math.hypot(dx,dy);
   if(d>STK.r){touch.ax=x-dx/d*STK.r;touch.ay=y-dy/d*STK.r;dx=x-touch.ax;dy=y-touch.ay;} // thumb can't go past the rim; base slides like your thumb slipping on the cap
@@ -850,7 +853,7 @@ cv.addEventListener('pointermove',e=>{if(volDrag&&e.pointerId===volDrag.id){cons
   if(m>=STK.dz&&((x<EG&&dx<0)||(x>cw-EG&&dx>0)||(y<EG&&dy<0)||(y>ch-EG&&dy>0))){const q=Math.hypot(dx,dy)||1;sx=dx/q;sy=dy/q;} // no glass left: full tilt
   touch.rx=sx;touch.ry=sy;if(sx||sy)touch.moved=true;
   const tilt=Math.hypot(sx,sy);if(tilt>.97&&!touch.rim){touch.rim=true;HX.play('tick',250);}else if(tilt<.85)touch.rim=false;});
-const endTouch=e=>{if(volDrag&&e.pointerId===volDrag.id){if(volDrag.s.label==='Effects'&&A.sv>0)try{A.chime();}catch(_){}volDrag=null;return;}swim.t.delete(e.pointerId);if(e.pointerId===touch.id){touch.on=false;touch.vx=touch.vy=0;touch.rx=touch.ry=0;touch.id=-1;touch.pdx=touch.pdy=0;}};
+const endTouch=e=>{if(touch.pend===e.pointerId)touch.pend=null;if(volDrag&&e.pointerId===volDrag.id){if(volDrag.s.label==='Effects'&&A.sv>0)try{A.chime();}catch(_){}volDrag=null;return;}swim.t.delete(e.pointerId);if(e.pointerId===touch.id){touch.on=false;touch.vx=touch.vy=0;touch.rx=touch.ry=0;touch.id=-1;touch.pdx=touch.pdy=0;}};
 cv.addEventListener('pointerup',endTouch);cv.addEventListener('pointercancel',endTouch);
 document.addEventListener('touchend',()=>A.init(),{passive:true});
 document.addEventListener('gesturestart',e=>e.preventDefault());
@@ -1848,7 +1851,7 @@ function joyCreate(){if(joyMgr||!window.nipplejs)return;
     const t=Math.hypot(x,y);if(t>.97&&!touch.rim){touch.rim=true;HX.play('tick',250);}else if(t<.85)touch.rim=false;});
   joyMgr.on('end',()=>{touch.on=false;touch.rx=touch.ry=0;});}
 function joyDestroy(){if(joyMgr){try{joyMgr.destroy();}catch(e){}joyMgr=null;}touch.on=false;touch.rx=touch.ry=0;}
-function joySync(){const want=touch.used&&(state==='play'||state==='clearing')&&!paused&&alive&&!portraitBlock();if(want===joyShown)return;joyShown=want;
+function joySync(){const want=false&&touch.used&&(state==='play'||state==='clearing')&&!paused&&alive&&!portraitBlock();if(want===joyShown)return;joyShown=want;
   joyEl.style.display=want?'block':'none';if(want)joyCreate();else joyDestroy();}
 // taps on drawn buttons (pause) still work while the joystick zone is on top
 joyEl.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
