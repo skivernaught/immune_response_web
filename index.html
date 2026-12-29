@@ -1244,6 +1244,7 @@ function drawGoal(cx,y,sc){const C=CELLS[cs],o=Math.floor(cs/3),isB=C.g==='boss'
 function drawHUD(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textBaseline='middle';
   if(state!=='play'&&state!=='clearing')return;
+  if(paused&&hudC)return; // the pause menu replaces the HUD on phones
   const L=safe.l+16,Rr=cw-safe.r-16; // shared by both HUD layouts and everything drawn after them
   if(hudC){
     // compact one-row HUD for landscape phones
@@ -1382,9 +1383,18 @@ function modeCard(cx,top,w,u){const m=MODES[menuIdx]||MODES[0],x=cx-w/2;let y=to
   else if(menuIdx===3){const bd=board||[];bd.slice(0,4).forEach((r,i)=>row((i+1)+'.  '+(r.n||r.name||'---'),fmt(r.s||r.score||0),i===0));if(!bd.length)row('Top score','No runs yet');}
   return y;}
 const SHORT_SPAN={title:[-8,268],clear:[14,287],fail:[23,214],over:[18,241],lab:[10,271]};
+// 10-step volume bar: tap a step to set it; tapping the lowest step again silences the channel
+function volBar(label,x,y,w,h,v,set){const lw=Math.min(78,w*.3),tx=x+lw,tw=w-lw-46,n=10,g=3,sw=(tw-g*(n-1))/n,lv=Math.round(v*n);
+  rr(x-12,y-h/2,w+24,h,h/2);ctx.fillStyle='rgba(8,10,12,.62)';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.12)';ctx.stroke();
+  gt2(label,x+4,y,13,'#e6f3f0',0,800,'left');
+  for(let k=0;k<n;k++){const sx=tx+k*(sw+g),on=k<lv,bh=7+k*1.1;rr(sx,y+h*.18-bh,sw,bh,2);ctx.fillStyle=on?(label==='Music'?'#c69df2':'#7ff6e2'):'rgba(255,255,255,.14)';ctx.fill();
+    hits.push({x:sx-g/2,y:y-h/2,w:sw+g,h:h,fn:()=>{let nv=(k+1)/n;if(k===0&&lv===1)nv=0;set(nv);}});}
+  gt2(lv?lv*10+'%':'Off',x+w,y,12.5,lv?'#ffffff':'#ff8a8a',0,800,'right');}
+function setMusicVol(v){A.mv=v;A.init();if(v>0||A.sv>0)A.muted=false;A.applyVol();syncUI();}
+function setSfxVol(v){A.sv=v;A.init();if(v>0||A.mv>0)A.muted=false;A.applyVol();syncUI();if(v>0&&A.ctx)try{A.chime();}catch(e){}}
 function drawOverlay(){const PBY=pb.y;
   if(!(ch>cw*1.1)&&ch<560){const topY=Math.max(safe.t,12),usableH=ch-Math.max(safe.b,14)-topY,inPlay=state==='play'||state==='clearing';
-    const sp=paused&&inPlay?(mode==='campaign'?[20,335]:[20,182]):!inPlay?SHORT_SPAN[state]:null;
+    const sp=paused&&inPlay?(mode==='campaign'?[16,362]:[16,224]):!inPlay?SHORT_SPAN[state]:null;
     if(sp)pb.y=topY+Math.max(0,(usableH-(sp[1]-sp[0]))/2)-sp[0];else if(!inPlay)pb.y=safe.t+10;}
   try{drawOverlay_();}finally{pb.y=PBY;}}
 function drawOverlay_(){
@@ -1559,14 +1569,14 @@ function drawOverlay_(){
       if(S){if(daily.on)drawDailyPanel(SRX,pb.y+60,1);else drawRunBoard(SRX,pb.y+46,Math.min(15,(ch-pb.y-70)/14));if(GKit.ok)button('Leaderboard',SRX,ch-safe.b-34,220,46,true,()=>GKit.show('endless'));
         if(hook)gtFit(hook,LX,pb.y+150,UW*.46,17,'#ffd84a','#ff9a1f',900);
         ctx.globalAlpha=pulse;gt2(touch.used?'Tap to restart':'Space, Enter, R or A to restart',LX,pb.y+200,20,'#ffffff','#3cf0ff',800);ctx.globalAlpha=1;
-        hits.unshift({x:pb.x,y:pb.y,w:pb.w,h:pb.h,fn:()=>confirm()});if(touch.used)button('Title',LX,ch-safe.b-34,160,46,false,()=>back());}
+        hits.unshift({x:pb.x,y:pb.y,w:pb.w,h:pb.h,fn:()=>confirm()});if(touch.used)button('Main menu',LX,ch-safe.b-34,170,46,false,()=>back());}
       else{
       if(daily.on)drawDailyPanel(cx,cy-120*u,u);else drawRunBoard(cx,cy-120*u,port?Math.min(18*u,(cw-24)/15):18*u);
       if(GKit.ok)button('Game Center leaderboard',cx,cy+186*u,Math.min(320*u,cw-48),58*u,true,()=>GKit.show('endless'));
       if(hook)gtFit(hook,cx,cy+245*u,cw-24,30*u,'#ffd84a','#ff9a1f',900);
       if(flashT>0&&!daily.on){ctx.globalAlpha=Math.min(1,flashT*2);gt2(flashMsg,cx,cy+222*u,15*u,'#ffffff',0,700);ctx.globalAlpha=1;}
-      ctx.globalAlpha=pulse;gt2(touch.used?'Tap to restart':'Space, Enter, R or A to restart  ·  Esc for the title',cx,cy+300*u,26*u,'#ffffff','#3cf0ff',800);ctx.globalAlpha=1;
-      hits.unshift({x:pb.x,y:pb.y,w:pb.w,h:pb.h,fn:()=>confirm()});if(touch.used)button('Title',cx,cy+360*u,160,46,false,()=>back());}
+      ctx.globalAlpha=pulse;gt2(touch.used?'Tap to restart':'Space, Enter, R or A to restart  ·  Esc for the main menu',cx,cy+300*u,26*u,'#ffffff','#3cf0ff',800);ctx.globalAlpha=1;
+      hits.unshift({x:pb.x,y:pb.y,w:pb.w,h:pb.h,fn:()=>confirm()});if(touch.used)button('Main menu',cx,cy+360*u,170,46,false,()=>back());}
     }
   }
   else if(state==='victory'){
@@ -1577,12 +1587,14 @@ function drawOverlay_(){
     ctx.globalAlpha=pulse;gt2(touch.used?'Tap to continue':'Space or A for the organ map',cx,cy+60*u,24*u,'#ffffff','#3cf0ff',700);ctx.globalAlpha=1;
   }
   if(paused){hits.length=0;dim(.6);gt2('PAUSED',cx,short?pb.y+40:cy-90*u,short?40:80*u,'#ffffff','#3cf0ff',900);
-    const bw3=Math.min(200*u,(cw-48)/3);if(port){const bw=Math.min(300,cw-48),hb=(bw-12)/2;button('Resume',cx,cy+10*u,bw,58,true,()=>{paused=false;});button(A.muted?'Sound: Off':'Sound: On',cx-hb/2-6,cy+10*u+66,hb,50,false,()=>toggleMute());button('Quit',cx+hb/2+6,cy+10*u+66,hb,50,false,()=>quitToMenu());}else{button('Resume',cx-bw3*1.08,short?pb.y+104:cy+20*u,bw3,Math.max(52,70*u),true,()=>{paused=false;});button(A.muted?'Sound: Off':'Sound: On',cx,short?pb.y+104:cy+20*u,bw3,Math.max(52,70*u),false,()=>toggleMute());}if(!port)button('Quit',cx+bw3*1.08,short?pb.y+104:cy+20*u,bw3,Math.max(52,70*u),false,()=>quitToMenu());
-    {const fxL='Effects: '+(OPT.fx===-1?'Auto':OPT.fx?'Full':'Low'),fxF=()=>{OPT.fx=OPT.fx===-1?(RMQ.matches?1:0):OPT.fx===1?0:-1;saveOpt();},gfL='Graphics: '+(OPT.gfx===-1?'Auto':OPT.gfx?'Full':'Fast'),gfF=()=>{OPT.gfx=OPT.gfx===-1?1:OPT.gfx===1?0:-1;autoFast=false;dprCap=OPT.gfx===0?1.25:1.5;vigC=null;saveOpt();resize();},hpL=OPT.hap?'Haptics: On':'Haptics: Off',hpF=()=>{OPT.hap=OPT.hap?0:1;saveOpt();if(OPT.hap)triggerHaptic('medium');};
+    const bw3=Math.min(200*u,(cw-48)/3);if(port){const bw=Math.min(300,cw-48),hb=(bw-12)/2;button('Resume',cx,cy+10*u,bw,58,true,()=>{paused=false;});button(A.muted?'Sound: Off':'Sound: On',cx-hb/2-6,cy+10*u+66,hb,50,false,()=>toggleMute());button('Quit',cx+hb/2+6,cy+10*u+66,hb,50,false,()=>quitToMenu());}else if(short){const bw2=Math.min(200,(cw-safe.l-safe.r-80)/2),yb=pb.y+92;button('Resume',cx-bw2/2-8,yb,bw2,48,true,()=>{paused=false;});button('Quit',cx+bw2/2+8,yb,bw2,48,false,()=>quitToMenu());
+      const vw=Math.min(300,(cw-safe.l-safe.r-110)/2),vy=pb.y+148;volBar('Music',cx-vw-28,vy,vw,40,A.mv,setMusicVol);volBar('Effects',cx+28,vy,vw,40,A.sv,setSfxVol);}
+     else{button('Resume',cx-bw3*1.08,cy+20*u,bw3,Math.max(52,70*u),true,()=>{paused=false;});button(A.muted?'Sound: Off':'Sound: On',cx,cy+20*u,bw3,Math.max(52,70*u),false,()=>toggleMute());}if(!port&&!short)button('Quit',cx+bw3*1.08,cy+20*u,bw3,Math.max(52,70*u),false,()=>quitToMenu());
+    {const fxL='Visuals: '+(OPT.fx===-1?'Auto':OPT.fx?'Full':'Low'),fxF=()=>{OPT.fx=OPT.fx===-1?(RMQ.matches?1:0):OPT.fx===1?0:-1;saveOpt();},gfL='Graphics: '+(OPT.gfx===-1?'Auto':OPT.gfx?'Full':'Fast'),gfF=()=>{OPT.gfx=OPT.gfx===-1?1:OPT.gfx===1?0:-1;autoFast=false;dprCap=OPT.gfx===0?1.25:1.5;vigC=null;saveOpt();resize();},hpL=OPT.hap?'Haptics: On':'Haptics: Off',hpF=()=>{OPT.hap=OPT.hap?0:1;saveOpt();if(OPT.hap)triggerHaptic('medium');};
      let my;
      if(port){const bw=Math.min(300,cw-48),hb=(bw-12)/2,y2=cy+10*u+122;button(hpL,cx-hb/2-6,y2,hb,46,false,hpF);button(fxL,cx+hb/2+6,y2,hb,46,false,fxF);
        button(gfL,cx,y2+52,Math.min(220,cw-48),40,false,gfF);button(showFps?'Hide FPS meter':'Show FPS meter',cx,y2+98,Math.min(200,cw-48),34,false,()=>{showFps=!showFps;});my=y2+128;}
-     else if(short){const y2=pb.y+162,b3=Math.min(170,(cw-48)/3),b4=Math.min(150,(cw-safe.l-safe.r-70)/4),g4=b4+10;if(touch.used){button(hpL,cx-g4*1.5,y2,b4,40,false,hpF);button(fxL,cx-g4*.5,y2,b4,40,false,fxF);button(gfL,cx+g4*.5,y2,b4,40,false,gfF);button(showFps?'FPS: On':'FPS: Off',cx+g4*1.5,y2,b4,40,false,()=>{showFps=!showFps;});}else button(fxL,cx,y2,b3*1.4,40,false,fxF);my=pb.y+192;}
+     else if(short){const y2=pb.y+202,b3=Math.min(170,(cw-48)/3),b4=Math.min(150,(cw-safe.l-safe.r-70)/4),g4=b4+10;if(touch.used){button(hpL,cx-g4*1.5,y2,b4,40,false,hpF);button(fxL,cx-g4*.5,y2,b4,40,false,fxF);button(gfL,cx+g4*.5,y2,b4,40,false,gfF);button(showFps?'FPS: On':'FPS: Off',cx+g4*1.5,y2,b4,40,false,()=>{showFps=!showFps;});}else button(fxL,cx,y2,b3*1.4,40,false,fxF);my=pb.y+232;}
      else{const y2=cy+20*u+Math.max(52,70*u)+14,bh2=Math.max(44,52*u);if(touch.used){button(hpL,cx-bw3*.56,y2,bw3,bh2,false,hpF);button(fxL,cx+bw3*.56,y2,bw3,bh2,false,fxF);}else button(fxL,cx,y2,bw3*1.3,bh2,false,fxF);
        if(!touch.used)gt2('Esc, P, Space or Start to resume  ·  Q or B to quit',cx,y2+bh2/2+22,Math.max(12,16*u),'#c8eee8',0,600);else{button(gfL,cx-bw3*.56,y2+bh2/2+32,bw3,38,false,gfF);button(showFps?'FPS: On':'FPS: Off',cx+bw3*.56,y2+bh2/2+32,bw3,38,false,()=>{showFps=!showFps;});}my=y2+bh2/2+60;}
      if(mode==='campaign'){const mw=short?Math.min(cw-48,420):Math.min(cw-24,440*u);drawMissions(cx,my,mw,short?mw/440:u,true);}}}
@@ -1641,7 +1653,7 @@ function songTick(A){const c=A.ctx,B=SONG.map.bars,nb=B.length-1;
       try{o.g.gain.setValueAtTime(1,tb-X/2);o.g.gain.setValueCurveAtTime(cv,tb-X/2,X);o.s.stop(tb+X);}catch(e){}
       SONG.src=songSrc(A,B[j]-X/2,tb-X/2,true);SONG.gap=0;}else SONG.gap++;
     SONG.cur=j;SONG.t0=tb;(SONG.bars||(SONG.bars=[])).push([tb,B[j+1]-B[j]]);if(SONG.bars.length>8)SONG.bars.shift();}}
-const A={ctx:null,vol:.7,muted:false,inten:.06,step:0,next:0,lastChime:0,lastPick:0,combo:0,lastWarn:0,key:0,lastUi:0,
+const A={ctx:null,vol:.7,muted:false,mv:1,sv:1,inten:.06,step:0,next:0,lastChime:0,lastPick:0,combo:0,lastWarn:0,key:0,lastUi:0,
   init(){
     if(this.ctx){if(this.ctx.state!=='running'&&this.ctx.state!=='closed'&&!document.hidden)this.ctx.resume().catch(()=>{});return;}
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
@@ -1649,8 +1661,8 @@ const A={ctx:null,vol:.7,muted:false,inten:.06,step:0,next:0,lastChime:0,lastPic
       const c=new C();this.ctx=c;try{c.onstatechange=()=>{if(c.state==='interrupted'&&state==='play'&&alive)paused=true;};}catch(e){}
       const comp=c.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=10;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.2;comp.connect(c.destination);
       this.master=c.createGain();this.master.gain.value=this.muted?0:this.vol;this.uw=c.createBiquadFilter();this.uw.type='lowpass';this.uw.frequency.value=20000;this.uw.Q.value=.9;this.master.connect(this.uw);this.uw.connect(comp);
-      this.music=c.createGain();this.music.gain.value=.5;this.music.connect(this.master);
-      this.sfx=c.createGain();this.sfx.gain.value=.85;const lim=c.createDynamicsCompressor();lim.threshold.value=-12;lim.knee.value=6;lim.ratio.value=12;lim.attack.value=.002;lim.release.value=.12;this.sfx.connect(lim);lim.connect(this.master);
+      this.music=c.createGain();this.music.gain.value=.5*this.mv;this.music.connect(this.master);
+      this.sfx=c.createGain();this.sfx.gain.value=.85*this.sv;const lim=c.createDynamicsCompressor();lim.threshold.value=-12;lim.knee.value=6;lim.ratio.value=12;lim.attack.value=.002;lim.release.value=.12;this.sfx.connect(lim);lim.connect(this.master);
       const d=c.createDelay(1);d.delayTime.value=60/138*.75;const fb=c.createGain();fb.gain.value=.36;const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;
       d.connect(lp);lp.connect(fb);fb.connect(d);const wet=c.createGain();wet.gain.value=.42;lp.connect(wet);wet.connect(this.master);this.delay=d;
       const len=c.sampleRate,b=c.createBuffer(1,len,c.sampleRate),dd=b.getChannelData(0);for(let i=0;i<len;i++)dd[i]=Math.random()*2-1;this.noise=b;
@@ -1668,7 +1680,7 @@ const A={ctx:null,vol:.7,muted:false,inten:.06,step:0,next:0,lastChime:0,lastPic
   whoosh(v){if(!this.ok()||!this.noise)return;const t=this.ctx.currentTime,src=this.ctx.createBufferSource();src.buffer=this.noise;
     const g=this.g(this.sfx),f=this.filt('bandpass',500,2.2,g);src.connect(f);f.frequency.setValueAtTime(500,t);f.frequency.exponentialRampToValueAtTime(2400+1600*v,t+.09);
     this.env(g,t,.012,.05+.05*v,.1);src.start(t,Math.random()*.8);src.stop(t+.16);this.bub(t+.02,rnd(500,800),.05,.03,this.sfx,2);},
-  applyVol(){if(this.master)this.master.gain.setTargetAtTime(this.muted?0:this.vol,this.ctx.currentTime,.02);},
+  applyVol(){if(!this.master)return;const t=this.ctx.currentTime;this.master.gain.setTargetAtTime(this.muted?0:this.vol,t,.02);if(this.music)this.music.gain.setTargetAtTime(.5*this.mv,t,.02);if(this.sfx)this.sfx.gain.setTargetAtTime(.85*this.sv,t,.02);},
   g(dest){const g=this.ctx.createGain();g.gain.value=0;g.connect(dest);return g;},
   env(g,t,a,peak,dec){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,peak),t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+dec);},
   osc(type,f,t,dur,dest){const o=this.ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.connect(dest);o.start(t);o.stop(t+dur+.05);return o;},
@@ -1765,7 +1777,7 @@ const A={ctx:null,vol:.7,muted:false,inten:.06,step:0,next:0,lastChime:0,lastPic
   setInten(target,dt){this.inten+=(target-this.inten)*Math.min(1,dt*1.2);}
 };
 const muteBtn=document.getElementById('mute'),volIn=document.getElementById('vol');
-function syncUI(){muteBtn.textContent=A.muted?'Sound off':'Sound on';volIn.value=Math.round(A.vol*100);try{store(LS,JSON.stringify({vol:A.vol,muted:A.muted}))}catch(e){}}
+function syncUI(){muteBtn.textContent=A.muted?'Sound off':'Sound on';volIn.value=Math.round(A.vol*100);try{store(LS,JSON.stringify({vol:A.vol,muted:A.muted,mv:A.mv,sv:A.sv}))}catch(e){}}
 // ================= touch joystick: nipplejs, mapped exactly like the gamepad's left stick =================
 const joyEl=document.getElementById('joy');let joyMgr=null,joyShown=false;
 function joyCreate(){if(joyMgr||!window.nipplejs)return;
@@ -1788,7 +1800,7 @@ muteBtn.addEventListener('click',e=>{e.stopPropagation();toggleMute();muteBtn.bl
 volIn.addEventListener('input',()=>{A.vol=volIn.value/100;if(A.vol>0)A.muted=false;A.init();A.applyVol();syncUI();});
 volIn.addEventListener('change',()=>{volIn.blur();cv.focus();});
 for(const el of[muteBtn,volIn])el.addEventListener('pointerdown',e=>e.stopPropagation());
-try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&typeof s.vol==='number'){A.vol=clamp(s.vol,0,1);A.muted=!!s.muted;}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&typeof s.vol==='number'){A.vol=clamp(s.vol,0,1);A.muted=!!s.muted;}if(s&&typeof s.mv==='number')A.mv=clamp(s.mv,0,1);if(s&&typeof s.sv==='number')A.sv=clamp(s.sv,0,1);}catch(e){}
 
 // ================= haptics (Capacitor Haptics when wrapped, safe no-op in a browser) =================
 const NP=n=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[n];
