@@ -442,7 +442,7 @@ function buildHash(){
 // ================= state =================
 // states: title, map, lab, chart, play, clearing, clear, fail, entry, over, victory
 let state='title',mode='endless',cs=0,organ=0,pal=ORGANS[0],paused=false,time=0,T=0,score=0,mult=1,alive=false,overT=0,hitstop=0,shake=0,multPulse=0,showFps=false,fps=0,fc=0,ft=0,hiIdx=-1,waveT=0,gateT=0,kills=0,clearT=0,failWhy='';
-let menuIdx=0,mapIdx=0,mapRow=0,btnIdx=0,labIdx=0,clearIdx=0,lastMedal=0,lastBank=0,flashMsg='',flashT=0;
+let menuIdx=1,mapIdx=0,mapRow=0,btnIdx=0,labIdx=0,clearIdx=0,lastMedal=0,lastBank=0,flashMsg='',flashT=0;
 const P={x:W/2,y:H/2,vx:0,vy:0,a:-Math.PI/2};
 const run={integ:100,time:70,max:70,atp:0,hpScale:1};
 const boss={on:false,x:0,y:0,vx:0,vy:0,r:72,hp:100,max:100,waveT:3,flash:0};
@@ -757,7 +757,7 @@ function cycleLens(d){const n=lensMax();save.lens=(save.lens+d+n)%n;persist();}
 function cycleStrain(d){for(let k=1;k<=3;k++){const s=(save.strain+d*k+9)%3;if(strainOk(s)){save.strain=s;persist();return;}}}
 function nav(dx,dy){
   A.ui(0);
-  if(state==='title'){const MO=[0,1,4,2,3];if(dy)menuIdx=MO[(MO.indexOf(menuIdx)+dy+5)%5];else if(menuIdx===1&&dx>0)menuIdx=4;else if(menuIdx===4&&dx<0)menuIdx=1;else if(menuIdx===2)cycleLens(dx);}
+  if(state==='title'){const MO=[1,4,0,2,3];if(dy)menuIdx=MO[(MO.indexOf(menuIdx)+dy+5)%5];else if(menuIdx===4&&dx>0)menuIdx=0;else if(menuIdx===0&&dx<0)menuIdx=4;else if(menuIdx===2)cycleLens(dx);}
   else if(state==='map'){
     if(mapRow===0){
       if(dx){const o=clamp(Math.floor(mapIdx/3)+dx,0,4),n=Math.min(o*3+mapIdx%3,maxStage());mapIdx=Math.max(0,n);}
@@ -1457,8 +1457,8 @@ function drawOverlay_(){
   if(state==='title'&&short){const u=clamp(ch/700,.36,.8),lx=SLX,top=pb.y+6,bh=Math.max(46,58*u),gap=bh+8,bw=Math.min(colW,300);
     focusDim(.42);ctx.globalAlpha=.4;gt2('v'+VERSION,cw-safe.r-14,safe.t+14,11,'#cfe8e2',0,700,'right');ctx.globalAlpha=1;logo(lx,top+40*u,84*u,'#ff2fd0');
     let yb=top+40*u+84*u*.62+bh/2+12;const st=STRAINS[save.strain];
-    {const md=save.med.reduce((a,b)=>a+b,0);button('Campaign',lx,yb,bw,bh,menuIdx===0,()=>{menuIdx=0;confirm();},md?md+' of 45 medals':'5 organs · 15 cells');}yb+=gap;
-    {const hw=(bw-10)/2;button('Endless',lx-hw/2-5,yb,hw,bh,menuIdx===1,()=>{menuIdx=1;confirm();},best?'Best '+fmt(best):'Survive the swarm');button('Pulse',lx+hw/2+5,yb,hw,bh,menuIdx===4,()=>{menuIdx=4;confirm();},PM.best?'Best '+fmt(PM.best):'Race the clock');}yb+=gap;
+    button('Endless',lx,yb,bw,bh,menuIdx===1,()=>{menuIdx=1;confirm();},best?'Best '+fmt(best):'Survive the swarm');yb+=gap;
+    {const hw=(bw-10)/2,md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-hw/2-5,yb,hw,bh,menuIdx===4,()=>{menuIdx=4;confirm();},PM.best?'Best '+fmt(PM.best):'Race the clock');button('Campaign',lx+hw/2+5,yb,hw,bh,menuIdx===0,()=>{menuIdx=0;confirm();},md?md+' of 45 medals':'15 cells');}yb+=gap;
     button('\u25c0  Lens: '+LENS[save.lens].n+'  \u25b6',lx,yb,bw,bh,menuIdx===2,()=>{menuIdx=2;cycleLens(1);},'Microscope filter');yb+=gap*.88;
      button('Leaderboard',lx,yb,bw*.62,Math.max(40,bh*.8),menuIdx===3,()=>{menuIdx=3;state='board';});
     const rx=SRX,cwid=Math.min(colW,320);modeCard(rx,top+30*u,cwid,u);
@@ -1470,8 +1470,8 @@ function drawOverlay_(){
     const lw=logo(cx,cy-352*u,140*u,'#ff2fd0');rule(cx,cy-262*u,Math.min(cw-40,lw*1.15),'rgba(255,160,235,.8)');
     gt2('KEEP THE CELL BREATHING',cx,cy-236*u,port?Math.min(17*u,(cw-28)/30):17*u,'#9ff5e6',0,700);
     const lx=port?cx:cx-250*u;
-    button('Campaign',lx,cy-160*u,380*u,74*u,menuIdx===0,()=>{menuIdx=0;confirm();},'Save the patient · 5 organs, 15 cells');
-    button('Endless',lx-97*u,cy-76*u,186*u,74*u,menuIdx===1,()=>{menuIdx=1;confirm();},'best '+fmt(best));button('Pulse',lx+97*u,cy-76*u,186*u,74*u,menuIdx===4,()=>{menuIdx=4;confirm();},PM.best?'best '+fmt(PM.best):'Chill · no death');
+    button('Endless',lx,cy-160*u,380*u,74*u,menuIdx===1,()=>{menuIdx=1;confirm();},best?'Best '+fmt(best):'Survive the swarm');
+    {const md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-97*u,cy-76*u,186*u,74*u,menuIdx===4,()=>{menuIdx=4;confirm();},PM.best?'Best '+fmt(PM.best):'Race the clock');button('Campaign',lx+97*u,cy-76*u,186*u,74*u,menuIdx===0,()=>{menuIdx=0;confirm();},md?md+' of 45 medals':'15 cells');}
     button('◀  Lens: '+LENS[save.lens].n+'  ▶',lx,cy+8*u,380*u,74*u,menuIdx===2,()=>{menuIdx=2;cycleLens(1);},lensMax()>1?lensMax()+' lenses unlocked':'Tier up to unlock more lenses');
      button('Leaderboard',lx,cy+84*u,240*u,54*u,menuIdx===3,()=>{menuIdx=3;state='board';});
     if(!port)drawBoard(cx+260*u,cy-110*u,19*u);const py=port?-110:60;
