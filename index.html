@@ -90,15 +90,15 @@ for(const t of [60,250,700,1500,3000])setTimeout(resize,t);addEventListener('ori
 // ================= organs, player shapes, upgrades =================
 const ORGANS=[
   {n:'Sinus',bg:'#03171a',bg2:'#0c4743',cy:'80,240,215',mem:'#6dffe6',mem2:'#16b9a0',key:0,
-   chart:['Patient 0417 · Day 1. Congestion building in the nasal lining.','The cells are clogging. Clear the buildup and let them breathe.']},
+   chart:['Patient 0417 · Day 1. Airway choking up.','Herd the clutter into vents and blow it clear.']},
   {n:'Lungs',bg:'#090720',bg2:'#2b1d63',cy:'170,140,255',mem:'#d4b8ff',mem2:'#7a4cff',key:5,
-   chart:['Day 3. Dry cough, fever 38.6°C. The air sacs are filling up.','Each breath drags the cytoplasm. Ride it and clear the pressure.']},
+   chart:['Day 3 · 38.6°C. Fluid rising in the sacs.','Every breath drags the slide—surf the pull.']},
   {n:'Bloodstream',bg:'#18030b',bg2:'#541027',cy:'255,95,125',mem:'#ff7d98',mem2:'#d01e48',key:7,
-   chart:['Day 5. Debris flooding the bloodstream.','The current never stops. Use it to sweep the buildup into the vents.']},
+   chart:['Day 5 · Debris flooding the vessels.','Use the current to stack massive chains.']},
   {n:'Liver',bg:'#150b03',bg2:'#4f2a07',cy:'255,180,80',mem:'#ffc97a',mem2:'#e07b10',key:-2,
-   chart:['Day 7. Liver enzymes elevated, jaundice setting in.','The filter is overwhelmed. Expect relentless waves of buildup.']},
+   chart:['Day 7 · Filter failing. Enzymes spiking.','Heavy swarms incoming—wait for the big pop.']},
   {n:'Heart',bg:'#180313',bg2:'#560b41',cy:'255,90,190',mem:'#ff8edb',mem2:'#e0198c',key:3,
-   chart:['Day 9. Suspected myocarditis. Arrhythmia on telemetry.','The last organ. Every heartbeat swells the vents. Keep it beating.']}
+   chart:['Day 9 · Arrhythmia on telemetry. Final organ.','Every heartbeat swells the vents. Keep it alive.']}
 ];
 const STAIN=[
   {tub:'70,255,140',act:'255,70,95',nuc:'60,110,255',mito:'255,150,50',bg:'#010303'},
@@ -108,9 +108,9 @@ const STAIN=[
   {tub:'255,115,210',act:'255,85,95',nuc:'140,100,255',mito:'255,150,205',bg:'#060105'}];
 ORGANS.forEach((o,i)=>Object.assign(o,STAIN[i]));
 const STRAINS=[
-  {n:'Orbit',d:'Balanced all-rounder. The classic.',col:'#ff7a1a',glow:'#ff7a1a',req:''},
-  {n:'Glider',d:'Wide energy pull, slightly bulkier and slower.',col:'#ff3f9e',glow:'#ff3f9e',req:'Dissolve the Lungs clot'},
-  {n:'Fold',d:'Bigger releases and a slimmer profile, a touch faster.',col:'#a36bff',glow:'#a36bff',req:'Dissolve the Liver clot'}
+  {n:'Orbit',d:'Sharp handling, balanced burst. Built for clean lines.',col:'#ff7a1a',glow:'#ff7a1a',req:''},
+  {n:'Glider',d:'Heavy frame with a greedy pull—vacuums energy from afar.',col:'#ff3f9e',glow:'#ff3f9e',req:'Dissolve the Lungs clot'},
+  {n:'Fold',d:'Razor-thin hitbox, fast turns, oversized chain blasts.',col:'#a36bff',glow:'#a36bff',req:'Dissolve the Liver clot'}
 ];
 // Campaign: every cell is authored. Each organ teaches one idea: introduce it, pressure it, then test it on the clot.
 // g: clear = drain the buildup, chain = set off c cascades of xk or more, hold = stay alive for t seconds, boss = dissolve the clot
@@ -167,10 +167,10 @@ function medalText(C){if(C.g==='hold')return['Clear '+C.kills[1]+' particles','C
   return['Finish under '+fmtT(C.t*.55),'Finish under '+fmtT(C.t*.8),'Finish in time'];}
 function wrapLines(t,maxW,font){ctx.font=font;const w=t.split(' '),out=[];let ln='';for(const x of w){const tr=ln?ln+' '+x:x;if(ctx.measureText(tr).width>maxW&&ln){out.push(ln);ln=x;}else ln=tr;}if(ln)out.push(ln);return out;}
 const MUTS=[
-  {n:'Release radius',d:'+10% clear-out radius per level'},
-  {n:'Energy magnet',d:'+25% pull range per level'},
-  {n:'Slim profile',d:'Smaller hitbox for closer grazes'},
-  {n:'Deep vents',d:'+15% release strength per level'}
+  {n:'Blast Wave',d:'+10% rupture radius per level'},
+  {n:'Greed Pull',d:'+25% energy vacuum range per level'},
+  {n:'Tight Membrane',d:'Slimmer hitbox for closer grazes'},
+  {n:'Overpressure',d:'+15% burst punch per level'}
 ];
 const MCOST=[80,180,320];
 
@@ -1553,11 +1553,11 @@ function drawMissions(cx,y,w,u,live){
 function medals(cx,cy,n,r,anim){for(let i=0;i<3;i++){const k=anim?easeBack((scrT-.35-i*.16)/.3):1;if(i<n&&k<=0)continue;const rr_=i<n?r*Math.max(.01,k):r;ctx.beginPath();ctx.arc(cx+(i-1)*r*2.6,cy,rr_,0,TAU);if(i<n){ctx.fillStyle='#ffd23a';ctx.shadowColor='#ff9a1f';ctx.shadowBlur=8;ctx.fill();ctx.shadowBlur=0;}else{ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.2;ctx.stroke();}}}
 // landscape phones: each screen's content block [top,bottom] (relative to pb.y) is centred vertically in the usable area
 const MODES={
-  0:{t:'CAMPAIGN',c:'#ff7ae0',d:['Clear the infection cell by cell through five organs.','Earn up to three medals per cell and spend your','energy on upgrades in the lab.']},
-  1:{t:'ENDLESS',c:'#7ff6e2',d:['Draw the swarm toward a vent','and pass through it to trigger','a chain reaction.','Survive as long as you can.']},
-  4:{t:'PULSE',c:'#ffd23a',d:['60 seconds to score as high as you can.','Every hit costs you 6 seconds, so stay clean','and keep your multiplier climbing.']},
-  2:{t:'MICROSCOPE LENS',c:'#c9b8ff',d:['Recolor the whole slide with a new filter.','Reach higher campaign tiers to unlock more lenses.']},
-  3:{t:'LEADERBOARD',c:'#9ff5e6',d:['Your best Endless runs on this device, plus','Game Center rankings when you\u2019re signed in.']}};
+  0:{t:'CAMPAIGN',c:'#ff7ae0',d:['Five failing organs. Fifteen cells.','Purge the infection, dissolve the clots,','bring Patient 0417 back from the edge.']},
+  1:{t:'ENDLESS',c:'#7ff6e2',d:['No weapons. Pure momentum.','Herd the swarm, pop the chain,','chase the multiplier until you break.']},
+  4:{t:'PULSE',c:'#ffd23a',d:['Sixty seconds of pure chain-popping.','No instant death—hits shave the clock.','Keep the combo alive.']},
+  2:{t:'MICROSCOPE LENS',c:'#c9b8ff',d:['Swap the lab stain on the slide.','Climb tiers to unlock new optics.']},
+  3:{t:'LEADERBOARD',c:'#9ff5e6',d:['Your heaviest runs on this device','and live Game Center scores.']}};
 function modeCard(cx,top,w,u){const m=MODES[menuIdx]||MODES[0],x=cx-w/2;let y=top;
   {const bd=board||[],rows=menuIdx===0?3:menuIdx===1?3:menuIdx===4?3:menuIdx===2?2:Math.max(1,Math.min(4,bd.length)),h=42+m.d.length*18+10+rows*24;
    ctx.fillStyle='rgba(5,8,8,.66)';rr(x-16,y-14,w+32,h+18,16);ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.07)';ctx.stroke();ctx.fillStyle=m.c;ctx.globalAlpha=.9;rr(x-16,y-14,4,h+18,2);ctx.fill();ctx.globalAlpha=1;}
@@ -1673,11 +1673,11 @@ function drawHome(){
  gtFit(mode.t,x,head,inner-24,small?14:16,mode.c,0,900,'left');
  line(x,head+15*f,x+inner,head+15*f,'#bdf9f130',1);
  line(x,head+15*f,x+37,head+15*f,mode.c,2);
- const body=menuIdx===4?'You have 60 seconds to score. Each hit takes 6 seconds off the clock and cuts your multiplier in half.':
- menuIdx===0?'Each stage has its own objective. Earn medals by beating the targets and spend energy on upgrades in the lab.':
- menuIdx===2?(selected?'Reach tier 3 to unlock a lens.':'Use the arrows to switch lenses.'):
- menuIdx===3?'Your best runs on this device.':
- 'Let the swarm follow you, then swim through a vent. The closer the swarm is, the more you catch in the blast. One hit ends your run.';
+ const body=menuIdx===4?'Sixty seconds of pure chain-popping. No instant death—hits shave the clock. Keep the combo alive.':
+ menuIdx===0?'Five failing organs. Fifteen cells. Purge the infection, dissolve the clots, bring Patient 0417 back from the edge.':
+ menuIdx===2?(selected?'Swap the lab stain on the slide. Climb tiers to unlock new optics.':'Swap the lab stain on the slide. Climb tiers to unlock new optics.'):
+ menuIdx===3?'Your heaviest runs on this device and live Game Center scores.':
+ 'No weapons. Pure momentum. Herd the swarm, pop the chain, chase the multiplier until you break.';
  const fs=small?12:14.5,lines=wrapLines(body,inner,'600 '+fs+'px '+FONT);
  const rowH=28*f,rowY=base-23*f-2*rowH;
  const stepY=Math.min(21*f,(rowY-head-64*f)/Math.max(1,lines.length-1));
@@ -1818,7 +1818,7 @@ function drawOverlay_(){
     dim(.78);const o=Math.floor(cs/3),sub=cs%3,O=ORGANS[o],C=CELLS[cs],S=short||port,
       w=Math.min(S?620:760,cw-Math.max(safe.l,safe.r)*2-24),pd=S?22:32,x=cx-w/2,
       fT=S?26:40,fN=S?14:18,fO=S?15:19,fM=S?12.5:15,lh=fN*1.4;
-    const nl=wrapLines(C.note,w-pd*2,`600 ${fN}px ${FONT}`),h=pd+16+14+fT+12+nl.length*lh+18+fO+16+fM*2.6+pd+(touch.used?0:20);
+    const nl=O.chart.flatMap(line=>wrapLines(line,w-pd*2,`600 ${fN}px ${FONT}`)),h=pd+16+14+fT+12+nl.length*lh+18+fO+16+fM*2.6+pd+(touch.used?0:20);
     const y=clamp(cy-h/2,Math.max(safe.t,8),ch-h-Math.max(safe.b,8)),ent=easeOut(scrT/.35);
     ctx.save();ctx.translate(0,(1-ent)*18);ctx.globalAlpha=ent;
     ctx.fillStyle='rgba(239,246,244,.97)';rr(x,y,w,h,10);ctx.fill();ctx.save();rr(x,y,w,h,10);ctx.clip();ctx.fillStyle=O.mem2;ctx.fillRect(x,y,w,6);ctx.restore();
