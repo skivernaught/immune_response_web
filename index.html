@@ -204,7 +204,15 @@ if(!strainOk(save.strain))save.strain=0;
 // Touch: swim toward the finger (finger point re-projected into the world every tick)
 // Touch: ultra-tight 28px floating stick whose center is dragged behind the thumb
 // Touch stick = a virtual controller thumbstick: same throw-normalised x/y, same radial dead zone, fed into the exact gamepad movement code
-const STK={r:56,dz:.09,turn:62,exp:1.25,acc:58};
+const STK={r:56,dz:.09,turn:62,exp:1.25,acc:58,full:.72};
+// Touch has no physical gate, so a thumb sweeping circles drifts inside the rim and the ship used to slow mid-loop.
+// Virtual rim: full speed at ~62% tilt. Sweep hold: while the thumb is swinging around fast, keep full speed.
+const SW={la:0,lt:0,om:0};
+function stickMap(x,y){const m=Math.hypot(x,y);if(m<STK.dz){SW.om*=.5;return[0,0];}
+  const a=Math.atan2(y,x),n=performance.now(),dt=Math.max(.008,(n-SW.lt)/1000);let da=a-SW.la;da=(da+Math.PI*3)%(Math.PI*2)-Math.PI;
+  const om=SW.lt&&dt<.2?Math.abs(da)/dt:0;SW.om+=(om-SW.om)*.35;SW.la=a;SW.lt=n;
+  let t=Math.pow(Math.min(1,(m-STK.dz)/(STK.full-STK.dz)),STK.exp);if(m>.3)t=Math.max(t,Math.min(1,(SW.om-2)/3));
+  return[Math.cos(a)*t,Math.sin(a)*t];}
 // touch draws the ship 1.45x larger, so its hit radius grows to match: death when a particle meets the ship's solid body (~1.5 units of grace, like desktop)
 const HITB=4; // turn: touch heading swing in rad/s (90° in ~35 ms, full U-turn in ~70 ms)
 // ---------- Daily cell (seeded run; not on the menu) ----------
@@ -838,7 +846,7 @@ cv.addEventListener('pointermove',e=>{if(volDrag&&e.pointerId===volDrag.id){cons
   let dx=x-touch.ax,dy=y-touch.ay;const d=Math.hypot(dx,dy);
   if(d>STK.r){touch.ax=x-dx/d*STK.r;touch.ay=y-dy/d*STK.r;dx=x-touch.ax;dy=y-touch.ay;} // thumb can't go past the rim; base slides like your thumb slipping on the cap
   let sx=dx/STK.r,sy=dy/STK.r;const m=Math.hypot(sx,sy),EG=26;
-  if(m<STK.dz){sx=sy=0;}else{const k=Math.pow(Math.min(1,(m-STK.dz)/(1-STK.dz)),STK.exp)/m;sx*=k;sy*=k;}
+  {const q=stickMap(sx,sy);sx=q[0];sy=q[1];}
   if(m>=STK.dz&&((x<EG&&dx<0)||(x>cw-EG&&dx>0)||(y<EG&&dy<0)||(y>ch-EG&&dy>0))){const q=Math.hypot(dx,dy)||1;sx=dx/q;sy=dy/q;} // no glass left: full tilt
   touch.rx=sx;touch.ry=sy;if(sx||sy)touch.moved=true;
   const tilt=Math.hypot(sx,sy);if(tilt>.97&&!touch.rim){touch.rim=true;HX.play('tick',250);}else if(tilt<.85)touch.rim=false;});
@@ -1833,9 +1841,9 @@ function syncUI(){muteBtn.textContent=A.muted?'Sound off':'Sound on';volIn.value
 const joyEl=document.getElementById('joy');let joyMgr=null,joyShown=false;
 function joyCreate(){if(joyMgr||!window.nipplejs)return;
   joyMgr=nipplejs.create({zone:joyEl,mode:'dynamic',size:STK.r*2,color:'white',follow:true,threshold:.1,fadeTime:90,restOpacity:.5,multitouch:false,maxNumberOfJoysticks:1});
-  joyMgr.on('start',()=>{touch.on=true;touch.nj=true;touch.rx=touch.ry=0;touch.rim=false;touch.t0=performance.now();});
+  joyMgr.on('start',()=>{SW.lt=0;SW.om=0;touch.on=true;touch.nj=true;touch.rx=touch.ry=0;touch.rim=false;touch.t0=performance.now();});
   joyMgr.on('move',ev=>{const d=ev&&ev.data;if(!d||!d.vector)return;let x=d.vector.x,y=-d.vector.y;const m=Math.hypot(x,y);
-    if(m<STK.dz){x=y=0;}else{const k=Math.pow(Math.min(1,(m-STK.dz)/(1-STK.dz)),STK.exp)/m;x*=k;y*=k;} // tight dead zone + precision curve
+    {const q=stickMap(x,y);x=q[0];y=q[1];} // dead zone, virtual rim, sweep hold
     touch.on=true;touch.rx=x;touch.ry=y;if(x||y)touch.moved=true;
     const t=Math.hypot(x,y);if(t>.97&&!touch.rim){touch.rim=true;HX.play('tick',250);}else if(t<.85)touch.rim=false;});
   joyMgr.on('end',()=>{touch.on=false;touch.rx=touch.ry=0;});}
