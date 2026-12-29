@@ -1555,7 +1555,7 @@ function medals(cx,cy,n,r,anim){for(let i=0;i<3;i++){const k=anim?easeBack((scrT
 const MODES={
   0:{t:'CAMPAIGN',c:'#ff7ae0',d:['Five failing organs. Fifteen cells.','Purge the infection, dissolve the clots,','bring Patient 0417 back from the edge.']},
   1:{t:'ENDLESS',c:'#7ff6e2',d:['Draw the swarm. Swim through a vent','to trigger a chain reaction.','Survive as long as you can.']},
-  4:{t:'PULSE',c:'#ffd23a',d:['Sixty seconds of pure chain-popping.','No instant death—hits shave the clock.','Keep the combo alive.']},
+  4:{t:'PULSE',c:'#ffd23a',d:['Sixty seconds of pure chain-popping.','No instant death. Hits shave the clock.','Keep the combo alive.']},
   2:{t:'MICROSCOPE LENS',c:'#c9b8ff',d:['Swap the lab stain on the slide.','Climb tiers to unlock new optics.']},
   3:{t:'LEADERBOARD',c:'#9ff5e6',d:['Your heaviest runs on this device','and live Game Center scores.']}};
 function modeCard(cx,top,w,u){const m=MODES[menuIdx]||MODES[0],x=cx-w/2;let y=top;
@@ -1673,7 +1673,7 @@ function drawHome(){
  gtFit(mode.t,x,head,inner-24,small?14:16,mode.c,0,900,'left');
  line(x,head+15*f,x+inner,head+15*f,'#bdf9f130',1);
  line(x,head+15*f,x+37,head+15*f,mode.c,2);
- const body=menuIdx===4?'Sixty seconds of pure chain-popping. No instant death—hits shave the clock. Keep the combo alive.':
+ const body=menuIdx===4?'Sixty seconds of pure chain-popping. No instant death. Hits shave the clock. Keep the combo alive.':
  menuIdx===0?'Five failing organs. Fifteen cells. Purge the infection, dissolve the clots, bring Patient 0417 back from the edge.':
  menuIdx===2?(selected?'Swap the lab stain on the slide. Climb tiers to unlock new optics.':'Swap the lab stain on the slide. Climb tiers to unlock new optics.'):
  menuIdx===3?'Your heaviest runs on this device and live Game Center scores.':
