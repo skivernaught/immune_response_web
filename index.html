@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Cytostorm">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%238f8c84%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2213%22 fill=%22%23ff7a1a%22 stroke=%22%2315130f%22 stroke-width=%225%22/%3E%3C/svg%3E">
 <title>Cytostorm</title>
-<meta name="claude:search" content="Cytostorm is a microscopic arcade game where you keep a living cell alive. The cell is overloading with excess particles: steer them into temporary vents in the membrane to release the pressure, set off chain clear-outs, and collect energy droplets to build your multiplier before the cell overheats. Pure movement, no weapons. Includes a five-organ campaign with clots to dissolve, upgrades and unlockable shapes, plus an endless mode with a local top-10 leaderboard.">
+<meta name="claude:search" content="Cytostorm is a microscopic arcade game where you keep a living cell alive. The cell is overloading with excess particles: steer them into temporary vents in the membrane to release the pressure, set off chain clear-outs, and collect energy droplets to build your multiplier before the cell overheats. Includes a five-organ campaign with clots to dissolve, upgrades and unlockable shapes, plus an endless mode with a local top-10 leaderboard.">
 <style>
 html,body{margin:0;height:100%;background:#0b0b0a;overflow:hidden;color-scheme:dark;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:none;-webkit-text-size-adjust:100%}
 #joy .back{opacity:.35!important;background:rgba(232,251,255,.25)!important;box-shadow:inset 0 0 0 2px #e8fbff}#joy .front{opacity:.42!important;background:#e8fbff!important}
@@ -1554,7 +1554,7 @@ function medals(cx,cy,n,r,anim){for(let i=0;i<3;i++){const k=anim?easeBack((scrT
 // landscape phones: each screen's content block [top,bottom] (relative to pb.y) is centred vertically in the usable area
 const MODES={
   0:{t:'CAMPAIGN',c:'#ff7ae0',d:['Five failing organs. Fifteen cells.','Purge the infection, dissolve the clots,','bring Patient 0417 back from the edge.']},
-  1:{t:'ENDLESS',c:'#7ff6e2',d:['No weapons. Pure momentum.','Herd the swarm, pop the chain,','chase the multiplier until you break.']},
+  1:{t:'ENDLESS',c:'#7ff6e2',d:['Draw the swarm. Swim through a vent','to trigger a chain reaction.','Survive as long as you can.']},
   4:{t:'PULSE',c:'#ffd23a',d:['Sixty seconds of pure chain-popping.','No instant death—hits shave the clock.','Keep the combo alive.']},
   2:{t:'MICROSCOPE LENS',c:'#c9b8ff',d:['Swap the lab stain on the slide.','Climb tiers to unlock new optics.']},
   3:{t:'LEADERBOARD',c:'#9ff5e6',d:['Your heaviest runs on this device','and live Game Center scores.']}};
@@ -1677,7 +1677,7 @@ function drawHome(){
  menuIdx===0?'Five failing organs. Fifteen cells. Purge the infection, dissolve the clots, bring Patient 0417 back from the edge.':
  menuIdx===2?(selected?'Swap the lab stain on the slide. Climb tiers to unlock new optics.':'Swap the lab stain on the slide. Climb tiers to unlock new optics.'):
  menuIdx===3?'Your heaviest runs on this device and live Game Center scores.':
- 'No weapons. Pure momentum. Herd the swarm, pop the chain, chase the multiplier until you break.';
+ 'Draw the swarm. Swim through a vent to trigger a chain reaction. Survive as long as you can.';
  const fs=small?12:14.5,lines=wrapLines(body,inner,'600 '+fs+'px '+FONT);
  const rowH=28*f,rowY=base-23*f-2*rowH;
  const stepY=Math.min(21*f,(rowY-head-64*f)/Math.max(1,lines.length-1));
