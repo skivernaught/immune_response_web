@@ -71,10 +71,10 @@ const mtof=n=>440*Math.pow(2,(n-69)/12);
 const FONT='ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 let VX0=-1e9,VX1=1e9,VY0=-1e9,VY1=1e9,filFrame=0,filTub=null,filAct=null,padG=null;
-let hudC=false,hudG=null,heatC=null,heatK=0,cw=0,ch=0,dpr=1,dprCap=1.5,perfT=0,perfEma=1/60,perfJit=0,vigC=null;const view={s:1,ox:0,oy:0},pb={x:0,y:0,w:1,h:1},safe={t:0,r:0,b:0,l:0};
+let hudC=false,hudG=null,heatC=null,heatK=0,cw=0,ch=0,dpr=1,dprCap=1.5,perfT=0,perfEma=1/60,perfJit=0,vigC=null;const view={s:1,ox:0,oy:0},pb={x:0,y:0,w:1,h:1},safe={t:0,r:0,b:0,l:0};var perfHold=0;
 function resize(){
-  dpr=Math.min(dprCap,window.devicePixelRatio||1);cw=innerWidth;vigC=null;ch=innerHeight;
-  cv.width=Math.max(1,cw*dpr|0);cv.height=Math.max(1,ch*dpr|0);
+  dpr=Math.min(dprCap,window.devicePixelRatio||1);const nw=Math.max(1,innerWidth*dpr|0),nh=Math.max(1,innerHeight*dpr|0),chg=nw!==cv.width||nh!==cv.height;cw=innerWidth;ch=innerHeight;
+  if(chg){vigC=null;cv.width=nw;cv.height=nh;}perfHold=performance.now()+2500;
   try{const cs=getComputedStyle(document.getElementById('sa'));safe.t=parseFloat(cs.paddingTop)||0;safe.r=parseFloat(cs.paddingRight)||0;safe.b=parseFloat(cs.paddingBottom)||0;safe.l=parseFloat(cs.paddingLeft)||0;}catch(e){}
   // iOS can report zero insets for the first moments after launch; every Face ID iPhone has rounded corners and a sensor housing,
   // so in landscape on a touch screen never let content sit closer to the edges than the corner curve.
@@ -460,10 +460,10 @@ function burst(x,y,n,v0,v1,life,col){n=Math.min(48,HEAVY()?Math.ceil(n*.35):n);f
 function calloutChain(x,y,s,c,z){for(const o of TXT)if(o.ch&&o.t>0){o.s=s;o.c=c;o.z=Math.max(o.z,z);o.t=1.3;o.x=clamp(x,180,W-180);o.y=clamp(y,60,H-40);return;}callout(x,y,s,c,z);TXT[(txCur+TXT.length-1)%TXT.length].ch=1;}
 function callout(x,y,s,c,z){for(let n=0;n<4;n++){let hit=false;for(const q of TXT)if(q.t>.4&&Math.abs(q.y-y)<(q.z+z)*.55&&Math.abs(q.x-x)<260){hit=true;break;}if(!hit)break;y-=(z+8);}const o=TXT[txCur];txCur=(txCur+1)%TXT.length;o.t=1.3;o.ch=0;o.x=clamp(x,180,W-180);o.y=clamp(y,60,H-40);o.s=s;o.c=c;o.z=z;}
 function shock(x,y,r,k){const i=wCur;wCur=(wCur+1)%WMAX;wx[i]=x;wy[i]=y;wt[i]=0;wr[i]=r;wkd[i]=k||0;}
-function songBeat(){if(!(SONG.want&&SONG.buf&&SONG.bars&&A.ctx)||A.ctx.state!=='running')return null;const now=A.ctx.currentTime-(A.ctx.outputLatency||A.ctx.baseLatency||0);let e=null;for(const b of SONG.bars) /* line up with what you actually hear */if(b[0]<=now)e=b;if(!e)return null;const bl=e[1]/4,k=Math.floor((now-e[0])/(bl/2));return{bl,key:e[0].toFixed(3)+':'+k};}
+let sbCT=-1,sbWall=0;function songBeat(){if(!(SONG.want&&SONG.buf&&SONG.bars&&A.ctx)||A.ctx.state!=='running')return null;{const ct=A.ctx.currentTime,w=performance.now();if(ct!==sbCT){sbCT=ct;sbWall=w;}else if(w-sbWall>250)return null;}const now=A.ctx.currentTime-(A.ctx.outputLatency||A.ctx.baseLatency||0);let e=null;for(const b of SONG.bars) /* line up with what you actually hear */if(b[0]<=now)e=b;if(!e)return null;const bl=e[1]/4,k=Math.floor((now-e[0])/(bl/2));return{bl,key:e[0].toFixed(3)+':'+k};}
 const BQ=[];let bqKey='';
-function spawnEnemy(x,y,delay){if((state==='play'||state==='clearing')&&songBeat()){if(BQ.length<EMAX)BQ.push([x,y,delay||0]);return;}spawnEnemyNow(x,y,delay);}
-function beatSpawns(){const b=songBeat();if(!b){while(BQ.length){const q=BQ.shift();spawnEnemyNow(q[0],q[1],q[2]);}return;}if(b.key===bqKey)return;bqKey=b.key;
+function spawnEnemy(x,y,delay){if((state==='play'||state==='clearing')&&songBeat()){if(BQ.length<EMAX)BQ.push([x,y,delay||0,performance.now()]);return;}spawnEnemyNow(x,y,delay);}
+function beatSpawns(){{const w=performance.now();while(BQ.length&&w-BQ[0][3]>450){const q=BQ.shift();spawnEnemyNow(q[0],q[1],q[2]);}}const b=songBeat();if(!b){while(BQ.length){const q=BQ.shift();spawnEnemyNow(q[0],q[1],q[2]);}return;}if(b.key===bqKey)return;bqKey=b.key;
   let n=Math.min(BQ.length,14);while(n-->0){const q=BQ.shift();const before=eCount;spawnEnemyNow(q[0],q[1],0);if(eCount>before){const i=(eHint-1+EMAX)%EMAX;et[i]=b.bl*3+Math.round(q[2]/(b.bl/2))*(b.bl/2);}}}
 function spawnEnemyNow(x,y,delay){
   for(let n=0;n<EMAX;n++){const i=(eHint+n)%EMAX;if(!es[i]){es[i]=1;ex[i]=x;ey[i]=y;evx[i]=evy[i]=0;esvx[i]=esvy[i]=0;et[i]=1.45+delay;eph[i]=R()*TAU;ea[i]=R()*TAU;eCount++;eHint=i+1;gridForce(x,y,55,-110);return;}}
@@ -1633,7 +1633,7 @@ function render(){
 // ================= audio =================
 // ================= endless song: plays the game song ('Cellular Defense') forever by jumping between bars that sound alike =================
 // map = bar start times + seamless jump targets (built offline from the track); never runs into the ending, never repeats the same path
-const SONG={key:-5 /* Phagocyte (original score) is in E minor, 120 BPM; effects are written in A minor */,want:true,failed:false,buf:null,map:{"bars":[0.0,2.0,4.0,6.0,8.0,10.0,12.0,14.0,16.0,18.0,20.0,22.0,24.0,26.0,28.0,30.0,32.0,34.0,36.0,38.0,40.0,42.0,44.0,46.0,48.0,50.0,52.0,54.0,56.0,58.0,60.0,62.0,64.0,66.0,68.0,70.0,72.0,74.0,76.0,78.0,80.0,82.0,84.0,86.0,88.0,90.0,92.0,94.0,96.0],"jumps":{"15":[[40,0.85]],"23":[[32,0.8],[8,0.7]],"31":[[8,0.75]],"39":[[16,0.85],[8,0.8]],"47":[[8,0.95],[16,0.9],[32,0.85],[24,0.7]]}},cur:0,t0:0,gap:0,hist:[],src:null,out:null,lp:null,started:false};
+const SONG={key:-5 /* Phagocyte (original score) is in E minor, 120 BPM; effects are written in A minor */,want:true,failed:false,buf:null,map:{"bars":[0.0,2.0,4.0,6.0,8.0,10.0,12.0,14.0,16.0,18.0,20.0,22.0,24.0,26.0,28.0,30.0,32.0,34.0,36.0,38.0,40.0,42.0,44.0,46.0,48.0,50.0,52.0,54.0,56.0,58.0,60.0,62.0,64.0,66.0,68.0,70.0,72.0,74.0,76.0,78.0,80.0,82.0,84.0,86.0,88.0,90.0,92.0,94.0,96.0],"jumps":{"15":[[40,0.85]],"23":[[32,0.9],[8,0.7]],"31":[[8,0.75]],"39":[[16,0.85],[8,0.8]],"47":[[8,0.95],[16,0.9],[32,0.85]]}},cur:0,t0:0,gap:0,hist:[],src:null,out:null,lp:null,started:false};
 SONG.J={};for(const k in SONG.map.jumps)SONG.J[+k]=SONG.map.jumps[k];SONG.EXIT=Math.max(...Object.keys(SONG.J).map(Number).filter(i=>SONG.J[i].some(([j])=>j>=4)));
 function songFetch(url){return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();}).catch(()=>new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('GET',url);x.responseType='arraybuffer';x.onload=()=>x.response&&x.response.byteLength>1000?ok(x.response):no(new Error('empty file ('+x.status+')'));x.onerror=()=>no(new Error('file not found'));x.send();}));}
 function songDecode(c,b){return new Promise((ok,no)=>{try{const p=c.decodeAudioData(b,ok,e=>no(e||new Error('could not decode')));if(p&&p.then)p.then(ok,()=>{});}catch(e){no(e);}});}
@@ -1643,6 +1643,7 @@ function songLoad(A){const c=A.ctx,tries=['phagocyte.m4a','phagocyte.mp3'],errs=
       SONG.lp=c.createBiquadFilter();SONG.lp.type='lowpass';SONG.lp.frequency.value=20000;SONG.lp.Q.value=.5;SONG.eq=c.createBiquadFilter();SONG.eq.type='peaking';SONG.eq.frequency.value=2400;SONG.eq.Q.value=.8;SONG.eq.gain.value=-4.5;
     SONG.duck=c.createGain();SONG.duck.gain.value=1;SONG.out=c.createGain();SONG.out.gain.value=.5;SONG.out.connect(SONG.eq);SONG.eq.connect(SONG.duck);SONG.duck.connect(SONG.lp);SONG.lp.connect(A.music);A.key=SONG.key;}).catch(e=>{errs.push(tries[k].split('.').pop()+': '+((e&&(e.message||e.name))||'failed'));next(k+1);});};
   try{next(0);}catch(e){SONG.failed=true;SONG.status='Backup music \u00b7 '+(e.message||'error');}}
+function songSnap(t){if(!SONG.buf||!SONG.bars||!SONG.bars.length)return t;let tb=null,len=2;for(const b of SONG.bars)if(b[0]<=t+.05){tb=b[0];len=b[1];}if(tb==null)return t;const g=len/16,nx=tb+Math.ceil((t-tb)/g-1e-6)*g;return nx-t<.045?nx:t;}
 function songDuck(depth,rel){if(!SONG.duck||!A.ctx)return;const g=SONG.duck.gain,t=A.ctx.currentTime,cur=Math.max(.05,g.value),d=Math.max(.05,Math.min(cur,1-depth));g.cancelScheduledValues(t);g.setValueAtTime(cur,t);g.linearRampToValueAtTime(d,t+.012);g.setTargetAtTime(1,t+.06,rel/3);}
 function songSrc(A,offset,when,fadeIn){const c=A.ctx,g=c.createGain(),s=c.createBufferSource();s.buffer=SONG.buf;s.connect(g);g.connect(SONG.out);
   if(fadeIn){const X=.03,cv=new Float32Array(16);for(let k=0;k<16;k++)cv[k]=Math.sin(k/15*Math.PI/2);g.gain.setValueAtTime(0,when);g.gain.setValueCurveAtTime(cv,when,X);}
@@ -1655,14 +1656,14 @@ function songTick(A){const c=A.ctx,B=SONG.map.bars,nb=B.length-1;
   if(!SONG.started){SONG.started=true;SONG.cur=0;SONG.t0=c.currentTime+.08;SONG.src=songSrc(A,B[0],SONG.t0,false);SONG.bars=[[SONG.t0,B[1]-B[0]]];}
   // gentle 'focus': muffled in menus, wide open in play
   {const f=state==='play'||state==='clearing'?20000:1500;SONG.lp.frequency.setTargetAtTime(f,c.currentTime,.25);}
-  if(SONG.t0<c.currentTime-3||SONG.cur>=nb-1){try{SONG.src.s.stop();}catch(e){}SONG.cur=8;SONG.t0=c.currentTime+.05;SONG.src=songSrc(A,B[8],SONG.t0,true);} /* recover after a long stall */
+  if(SONG.t0<c.currentTime-3||SONG.cur>=nb){try{SONG.src.s.stop();}catch(e){}SONG.cur=8;SONG.t0=c.currentTime+.05;SONG.src=songSrc(A,B[8],SONG.t0,true);} /* recover after a long stall */
   while(SONG.t0+(B[SONG.cur+1]-B[SONG.cur])<c.currentTime+.5){
     const i=SONG.cur,tb=SONG.t0+(B[i+1]-B[i]);let j=songNext(i);if(j>=nb)j=8;if(tb<c.currentTime+.03&&i+1<nb)j=i+1; /* too late to crossfade cleanly: keep playing */SONG.hist.push(i);if(SONG.hist.length>96)SONG.hist.shift();
     if(j!==i+1){const X=.03,o=SONG.src,cv=new Float32Array(16);for(let k=0;k<16;k++)cv[k]=Math.cos(k/15*Math.PI/2);
       try{o.g.gain.setValueAtTime(1,tb-X/2);o.g.gain.setValueCurveAtTime(cv,tb-X/2,X);o.s.stop(tb+X);}catch(e){}
       SONG.src=songSrc(A,B[j]-X/2,tb-X/2,true);SONG.gap=0;}else SONG.gap++;
     SONG.cur=j;SONG.t0=tb;(SONG.bars||(SONG.bars=[])).push([tb,B[j+1]-B[j]]);if(SONG.bars.length>8)SONG.bars.shift();}}
-const A={ctx:null,vol:.7,muted:false,mv:1,sv:1,inten:.06,step:0,next:0,lastChime:0,lastPick:0,combo:0,lastWarn:0,key:0,lastUi:0,
+const A={ctx:null,vol:.7,muted:false,mv:.85,sv:.5,inten:.06,step:0,next:0,lastChime:0,lastPick:0,combo:0,lastWarn:0,key:0,lastUi:0,
   init(){
     if(this.ctx){if(this.ctx.state!=='running'&&this.ctx.state!=='closed'&&!document.hidden)this.ctx.resume().catch(()=>{});return;}
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
@@ -1726,7 +1727,7 @@ const A={ctx:null,vol:.7,muted:false,mv:1,sv:1,inten:.06,step:0,next:0,lastChime
     g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);const o=this.osc('sawtooth',base||70,t,dur,f);o.frequency.exponentialRampToValueAtTime((base||70)*.7,t+dur);},
   fizz(t,n,spread,f0,f1,v){n=Math.min(n,8);const mr=(a,b)=>a+Math.random()*(b-a);for(let i=0;i<n;i++){if(!this.allow(1))break;const tt=t+Math.random()*spread;this.bub(tt,mr(f0,f1),mr(.03,.08),v*mr(.4,1),this.sfx,mr(1.6,2.8));}},
   ui(k){if(!this.ok())return;const t=this.ctx.currentTime;if(t-this.lastUi<.04)return;this.lastUi=t;this.bub(t,k?520:380,.09,.12,this.sfx,2.4);},
-  chime(){if(!this.ok())return;{const n=performance.now();if(n-(this.lastCh||0)<35)return;if(!this.allow(3))return;this.lastCh=n;}songDuck(.18,.16);const t=this.ctx.currentTime;this.combo=(t-this.lastPick<.45)?this.combo+1:0;this.lastPick=t;
+  chime(){if(!this.ok())return;{const n=performance.now();if(n-(this.lastCh||0)<35)return;if(!this.allow(3))return;this.lastCh=n;}songDuck(.06,.12);const t=this.ctx.currentTime;this.combo=(t-this.lastPick<.45)?this.combo+1:0;this.lastPick=t;
     if(t-this.lastChime<.024)return;this.lastChime=t;
     const PEN=[0,3,5,7,10],c=this.combo,n=c<15?c:13+(c%2),f=mtof(64+this.key+PEN[n%5]+12*Math.floor(n/5)),v=.16/(1+Math.max(0,c-8)*.035);
     // water droplet: a pitched bubble that rises, plus a glassy resonant tail
@@ -1741,9 +1742,9 @@ const A={ctx:null,vol:.7,muted:false,mv:1,sv:1,inten:.06,step:0,next:0,lastChime
     this.squish(t,.35,3500,9000,1,.05);},
   inject(ch){if(!this.ok()||!this.allow(3))return;const t=this.ctx.currentTime;
     this.bub(t,230+ch*40,.07,.3,this.sfx,3);this.squish(t,.06,4000,1200,2,.12);},
-  boom(k,ch){if(!this.ok())return;{const n=performance.now();if(n-(this.lastBoom||0)<65)return;if(!this.allow(12))return;this.lastBoom=n;}songDuck(Math.min(.6,.3+.07*((ch||1)-1)+Math.min(.12,(k||0)/250)),.32+.04*Math.min(6,ch||1));ch=ch||1;const t=this.ctx.currentTime,p=Math.min(1,.4+k/45);
+  boom(k,ch){if(!this.ok())return;{const n=performance.now();if(n-(this.lastBoom||0)<65)return;if(!this.allow(12))return;this.lastBoom=n;}songDuck(Math.min(.32,.14+.04*((ch||1)-1)+Math.min(.06,(k||0)/400)),.26+.03*Math.min(6,ch||1));ch=ch||1;const t=songSnap(this.ctx.currentTime),p=Math.min(1,.4+k/45);
     {const g=this.g(this.sfx);this.env(g,t,.004,.28*p,.3);const o=this.osc('sine',200,t,.35,g);o.frequency.exponentialRampToValueAtTime(76,t+.3);}
-    if(this.music&&!this.dead&&k>=6){const mg=this.music.gain;mg.cancelScheduledValues(t);mg.setValueAtTime(mg.value,t);mg.linearRampToValueAtTime(.26,t+.02);mg.setTargetAtTime(.5,t+.1,.18);}
+    if(this.music&&!this.dead&&k>=6&&!SONG.buf){const mg=this.music.gain,mv=.5*this.mv;mg.cancelScheduledValues(t);mg.setValueAtTime(mg.value,t);mg.linearRampToValueAtTime(mv*.52,t+.02);mg.setTargetAtTime(mv,t+.1,.18);}
     // deep membrane thwump
     {const g=this.g(this.sfx);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.9*p,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.5);const o=this.osc('sine',95,t,.55,g);o.frequency.exponentialRampToValueAtTime(34,t+.4);}
     // wet splat + resonant squelch
@@ -1786,7 +1787,7 @@ const A={ctx:null,vol:.7,muted:false,mv:1,sv:1,inten:.06,step:0,next:0,lastChime
   setInten(target,dt){this.inten+=(target-this.inten)*Math.min(1,dt*1.2);}
 };
 const muteBtn=document.getElementById('mute'),volIn=document.getElementById('vol');
-function syncUI(){muteBtn.textContent=A.muted?'Sound off':'Sound on';volIn.value=Math.round(A.vol*100);try{store(LS,JSON.stringify({vol:A.vol,muted:A.muted,mv:A.mv,sv:A.sv}))}catch(e){}}
+function syncUI(){muteBtn.textContent=A.muted?'Sound off':'Sound on';volIn.value=Math.round(A.vol*100);try{store(LS,JSON.stringify({vol:A.vol,muted:A.muted,mv:A.mv,sv:A.sv,av:2}))}catch(e){}}
 // ================= touch joystick: nipplejs, mapped exactly like the gamepad's left stick =================
 const joyEl=document.getElementById('joy');let joyMgr=null,joyShown=false;
 function joyCreate(){if(joyMgr||!window.nipplejs)return;
@@ -1809,7 +1810,7 @@ muteBtn.addEventListener('click',e=>{e.stopPropagation();toggleMute();muteBtn.bl
 volIn.addEventListener('input',()=>{A.vol=volIn.value/100;if(A.vol>0)A.muted=false;A.init();A.applyVol();syncUI();});
 volIn.addEventListener('change',()=>{volIn.blur();cv.focus();});
 for(const el of[muteBtn,volIn])el.addEventListener('pointerdown',e=>e.stopPropagation());
-try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&typeof s.vol==='number'){A.vol=clamp(s.vol,0,1);A.muted=!!s.muted;}if(s&&typeof s.mv==='number')A.mv=clamp(s.mv,0,1);if(s&&typeof s.sv==='number')A.sv=clamp(s.sv,0,1);}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&typeof s.vol==='number'){A.vol=clamp(s.vol,0,1);A.muted=!!s.muted;}if(s&&s.av===2){if(typeof s.mv==='number')A.mv=clamp(s.mv,0,1);if(typeof s.sv==='number')A.sv=clamp(s.sv,0,1);}}catch(e){}
 
 // ================= haptics (Capacitor Haptics when wrapped, safe no-op in a browser) =================
 const NP=n=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[n];
@@ -1879,10 +1880,10 @@ function loop(now){
 function loop_(now){
   let dt=(now-last)/1000;last=now;if(!(dt>0))dt=0;if(dt>.1)dt=.1;frameDt=dt;
   pollPad(dt);
-  if(touch.used&&(state==='play'||state==='clearing')&&!paused&&(dprCap>1||(OPT.gfx===-1&&!autoFast))){perfEma+=(dt-perfEma)*.06;perfJit+=(Math.abs(dt-perfEma)-perfJit)*.06;
+  if(touch.used&&(state==='play'||state==='clearing')&&!paused&&performance.now()>perfHold&&(dprCap>1||(OPT.gfx===-1&&!autoFast))){perfEma+=(Math.min(dt,1/30)-perfEma)*.06;perfJit+=(Math.abs(dt-perfEma)-perfJit)*.06;
     // a rock-steady ~30 fps is a system cap (e.g. Low Power Mode), not overload: cutting effects can't help, so keep the look
-    const capped=perfEma>1/40&&perfJit<.0015;perfT=perfEma>1/54&&!capped?perfT+dt:0;
-    if(perfT>1){if(dprCap>1.3)dprCap=1.25;else if(OPT.gfx===-1&&!autoFast){autoFast=true;vigC=null;}else dprCap=1;perfT=0;perfEma=1/60;resize();}}
+    const capped=perfEma>1/40&&perfJit<.0015;perfT=perfEma>1/50&&!capped?perfT+dt:0;
+    if(perfT>3){if(dprCap>1.3)dprCap=1.25;else if(OPT.gfx===-1&&!autoFast){autoFast=true;vigC=null;}else dprCap=1;perfT=0;perfEma=1/60;resize();}}
   fc++;ft+=dt;perfMax=Math.max(perfMax,dt);if(ft>=.5){fps=Math.round(fc/ft);perfAvg=ft/fc*1000;perfShowMax=perfMax*1000;perfMax=0;fc=0;ft=0;}
   if(state!==scrState){scrState=state;scrT=0;}else scrT+=dt;
   if(state!=='play'&&state!=='clearing')overT+=dt;
