@@ -590,9 +590,9 @@ setInterval(()=>{if(slideUsed&&(state==='title'||state==='map'||state==='chart')
 // ================= PULSE mode: no instant death, a draining heartbeat clock, chains buy time =================
 // real immunology terms for Pulse callouts
 const PT={ch:['','','OPSONIZED','PHAGOCYTOSIS','COMPLEMENT CASCADE','OXIDATIVE BURST'],storm:'CYTOKINE STORM',k10:'LYSED',k25:'MASS LYSIS',k50:'TOTAL CLEARANCE',nova:'LYSOZYME BURST',fever:'FEVER RESPONSE',golden:'INTERFERON SURGE  ·  CLOCK FROZEN 3s',rescue:'RESCUE',deep:'DEEPEST PATROL',sub:'CLEAR PATHOGENS TO BUY TIME',end:'IMMUNE RESPONSE EXHAUSTED'};
-const PMAX=45;const PM={pops:[],shake:0,on:false,t:40,shown:40,inv:0,flow:0,flowT:-9,earned:0,clutch:0,hits:0,areas:0,sec:0,best:0,bestArea:0,lastAdd:0,intro:0};
+const PMAX=45;const PM={pops:[],shake:0,on:false,t:40,shown:40,inv:0,gh:0,ghT:0,hitT:0,endT:0,flow:0,flowT:-9,earned:0,clutch:0,hits:0,areas:0,sec:0,best:0,bestArea:0,lastAdd:0,intro:0};
 try{PM.best=+localStorage.getItem('ir-pulse-best')||0;PM.bestArea=+localStorage.getItem('ir-pulse-area')||0;}catch(e){}
-function startPulse(){startEndless();PM.on=true;Object.assign(PM,{t:32,shown:32,inv:2,flow:0,flowT:-9,earned:0,clutch:0,hits:0,areas:0,sec:0,lastAdd:0,intro:4});dp={iv:1,sz:1,sp:1};
+function startPulse(){startEndless();PM.on=true;Object.assign(PM,{t:32,shown:32,inv:2,gh:0,ghT:0,hitT:0,flow:0,flowT:-9,earned:0,clutch:0,hits:0,areas:0,sec:0,lastAdd:0,intro:4});dp={iv:1,sz:1,sp:1};
   callout(W/2,H/2-150,'PULSE','#5fe8d0',52);callout(W/2,H/2-96,PT.sub,'#eafffb',26);}
 function pulseAdd(v,x,y,why){if(v<=.05)return;let clutch=false;if(PM.t<5){v*=1.2;clutch=true;PM.clutch++;}
   PM.t=Math.min(PMAX,PM.t+v);PM.earned+=v;PM.lastAdd=1;
@@ -600,8 +600,8 @@ function pulseAdd(v,x,y,why){if(v<=.05)return;let clutch=false;if(PM.t<5){v*=1.2
 function pulseHit(i){if(PM.inv>0)return;PM.inv=1.5;PM.hits++;PM.flow=0;
   const lost=Math.min(8,PM.t);PM.t-=lost;mult=Math.max(1,Math.floor(mult/2));multPulse=1;
   for(let j=0;j<EMAX;j++)if(es[j]){const dx=ex[j]-P.x,dy=ey[j]-P.y;if(dx*dx+dy*dy<120*120){burst(ex[j],ey[j],3,60,260,.35,0);es[j]=0;eCount--;}}
-  gridForce(P.x,P.y,260,700);shake=Math.max(shake,16);hitstop=.04;burst(P.x,P.y,26,120,520,.6,8);
-  HX.play('clotHit');PM.pops.push({s:'−'+lost.toFixed(0)+'s  ·  x½',c:'#ff6a6a',t:0,big:true});if(PM.pops.length>4)PM.pops.shift();PM.shake=1;}
+  gridForce(P.x,P.y,260,700);shake=Math.max(shake,18);hitstop=.1;burst(P.x,P.y,26,120,520,.6,8);PM.gh=Math.max(PM.shown,PM.t+lost);PM.shown=PM.t;PM.ghT=0;PM.hitT=1;
+  HX.play('clotHit');A.hurt();PM.pops.push({s:'−'+lost.toFixed(0)+'s  ·  x½',c:'#ff6a6a',t:0,big:true});if(PM.pops.length>4)PM.pops.shift();PM.shake=1;}
 function pulseEnd(){if(!alive)return;die();}
 function startEndless(){chase.fn='';chase.passed='';daily.on=false;PM.on=false;mode='endless';rollSlide();setOrgan(0);dp={iv:1,sz:1,sp:1};resetWorld();T=0;state='play';}
 function startDaily(k){daily.on=true;daily.key=k||dayKey();SRNG=mulberry(hashStr('lysis-'+daily.key));mode='endless';rollSlide();setOrgan(0);dp={iv:1,sz:1,sp:1};resetWorld();
@@ -1029,7 +1029,7 @@ function step(dt){
     if(mode==='campaign')checkMissions();else updateChase();
     if(mode==='endless'){const o=Math.floor(T/40)%5;if(o!==organ){setOrgan(o);callout(W/2,H/2-120,'Entering the '+pal.n,pal.mem,40);
       if(PM.on){PM.areas++;if(PM.areas>PM.bestArea){callout(W/2,H/2-176,PT.deep,'#ffd23a',30);}pulseAdd(Math.max(2,7-PM.areas),W/2,H/2-70,'new tissue');HX.play('passed');}}}
-    if(PM.on){PM.inv=Math.max(0,PM.inv-dt);PM.intro=Math.max(0,PM.intro-dt);if((feverT<=0||feverT<feverMax-3)&&PM.intro<=0)PM.t-=dt*(1+.12*PM.areas+T/75); // drains ~2.6x as fast by 2 min, ~3.4x by 3 min // the clock drains faster the longer you survive, so even great runs end in a few minutesPM.lastAdd=Math.max(0,PM.lastAdd-dt*2);
+    if(PM.on){if(PM.inv>0&&PM.inv-dt<=0&&PM.hits>0){PM.endT=1;HX.play('tick');}PM.inv=Math.max(0,PM.inv-dt);PM.intro=Math.max(0,PM.intro-dt);if((feverT<=0||feverT<feverMax-3)&&PM.intro<=0)PM.t-=dt*(1+.12*PM.areas+T/75); // drains ~2.6x as fast by 2 min, ~3.4x by 3 min // the clock drains faster the longer you survive, so even great runs end in a few minutesPM.lastAdd=Math.max(0,PM.lastAdd-dt*2);
       if(PM.t<10){const sc=Math.ceil(PM.t);if(sc!==PM.sec){PM.sec=sc;if(sc>0)HX.play(sc<=3?'countHi':'beat');}}else PM.sec=0;
       if(PM.t<=0){PM.t=0;pulseEnd();return;}}
     director(dt);if(mult>=100)GKit.ach('ir.mult100');if(mode==='endless'&&T>=300&&!daily.on)GKit.ach('ir.endless5');
@@ -1241,7 +1241,11 @@ function drawTut(){
   const a=Math.min(1,tut.t*3),y=pb.y+Math.max(84,ch*.2),fs=Math.min(16,(cw-60)/26);ctx.font=`700 ${fs}px ${FONT}`;const w=ctx.measureText(msg).width+36;
   ctx.globalAlpha=a*.85;rr(cw/2-w/2,y-19,w,38,19);ctx.fillStyle='rgba(6,10,12,.78)';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(160,255,240,.45)';ctx.stroke();
   ctx.globalAlpha=a*(.8+.2*Math.sin(time*4));gt2(msg,cw/2,y+1,fs,'#eafffb',0,700);ctx.globalAlpha=1;}
-function drawPulseHUD(){ctx.setTransform(dpr,0,0,dpr,0,0);const fd=Math.min(.05,frameDt);
+function drawPulseHUD(){const fd=Math.min(.05,frameDt);
+  // 5. protection ring: shrinks as the grace window runs out (steady, no blinking)
+  if(PM.inv>0&&alive){world();const k=Math.min(1,PM.inv/1.5),sk=touch.used?1.9:1.2,r=(30+18*k)*sk;ctx.globalAlpha=.45+.5*k;ctx.beginPath();ctx.arc(P.x,P.y,r,-Math.PI/2,-Math.PI/2+TAU*k);ctx.lineWidth=5.5*sk;ctx.strokeStyle='rgba(30,0,0,.75)';ctx.stroke();ctx.lineWidth=3*sk;ctx.strokeStyle='#ff6a6a';ctx.stroke();ctx.globalAlpha=1;}
+  if(PM.endT>0&&alive){PM.endT=Math.max(0,PM.endT-fd*4);world();const sk=touch.used?1.9:1.2;ctx.globalAlpha=PM.endT*.8;ctx.beginPath();ctx.arc(P.x,P.y,(30+(1-PM.endT)*22)*sk,0,TAU);ctx.lineWidth=2.4*sk;ctx.strokeStyle='#ffffff';ctx.stroke();ctx.globalAlpha=1;}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
   PM.shown+=(PM.t-PM.shown)*Math.min(1,fd*9);const t=Math.max(0,PM.shown),f=clamp(t/PMAX,0,1),low=t<10,frz=feverT>0&&feverT>=feverMax-3;
   if(low){ctx.globalAlpha=Math.min(1,(1-t/10)*1.1);ctx.drawImage(vignette(),0,0,cw,ch);ctx.globalAlpha=1;}
   PM.shake=Math.max(0,PM.shake-fd*3);const sx=PM.shake>0?Math.sin(time*70)*7*PM.shake:0;
@@ -1250,7 +1254,9 @@ function drawPulseHUD(){ctx.setTransform(dpr,0,0,dpr,0,0);const fd=Math.min(.05,
   // track
   ctx.fillStyle='rgba(6,8,8,.62)';rr(x-3,y-3,bw+6,bh+6,9);ctx.fill();
   // fill
-  const fw=Math.max(bh,bw*f);ctx.fillStyle=col;rr(x,y,fw,bh,6);ctx.fill();
+  const fw=Math.max(bh,bw*f);
+  if(PM.gh>t+.05){PM.ghT+=fd;if(PM.ghT>.4)PM.gh+=(t-PM.gh)*Math.min(1,fd*3.2);const gx=x+bw*clamp(PM.gh/PMAX,0,1);ctx.fillStyle=PM.ghT<.12?'#ffffff':'#ff3b3b';rr(x+fw-6,y,Math.max(0,gx-(x+fw-6)),bh,6);ctx.fill();}
+  ctx.fillStyle=col;rr(x,y,fw,bh,6);ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.28)';rr(x+3,y+2,Math.max(3,fw-6),3,2);ctx.fill();
   if(beat>0){ctx.globalAlpha=beat*.7;ctx.lineWidth=2.5;ctx.strokeStyle=col;rr(x-6,y-6,bw+12,bh+12,11);ctx.stroke();ctx.globalAlpha=1;}
   // time readout, right of the bar, big and tabular
@@ -1262,11 +1268,12 @@ function drawPulseHUD(){ctx.setTransform(dpr,0,0,dpr,0,0);const fd=Math.min(.05,
       if(k<on){ctx.fillStyle='#ffd23a';ctx.fill();}else{ctx.lineWidth=1.4;ctx.strokeStyle='rgba(235,255,250,.45)';ctx.stroke();}}}
   // pops: time gained / lost, rising from under the bar
   {let py=y+bh+30;for(const p of PM.pops){p.t+=fd;const a=p.t<1.2?1:Math.max(0,1-(p.t-1.2)/.35);if(a<=0)continue;const k=Math.min(1,p.t/.16),z=p.big?16:15;
-      ctx.font=`900 ${z}px ${FONT}`;const tw=ctx.measureText(p.s).width,lim=Math.min(x+bw+60,cw-safe.r-74),xx=lim-tw+(1-k)*14; // own column under the clock row, right-aligned, clear of the readout and pause buttonctx.globalAlpha=a;ctx.fillStyle='rgba(6,8,8,.68)';rr(xx-7,py-z*.62,tw+14,z*1.24,z*.62);ctx.fill();
+      ctx.font=`900 ${z}px ${FONT}`;const tw=ctx.measureText(p.s).width,lim=Math.min(x+bw+60,cw-safe.r-74),xx=lim-tw+(1-k)*14; /* own column under the clock row, right-aligned, clear of the readout and pause button */ctx.globalAlpha=a;ctx.fillStyle='rgba(6,8,8,.68)';rr(xx-7,py-z*.62,tw+14,z*1.24,z*.62);ctx.fill();
       ctx.textAlign='left';ctx.fillStyle=p.c;ctx.fillText(p.s,xx,py+1);ctx.globalAlpha=1;py+=z*1.24+4;}PM.pops=PM.pops.filter(p=>p.t<1.6);}
   // last 5 seconds: one big countdown number
   if(t<5&&t>0&&alive){const n=Math.ceil(t),ph=n-t,z=40+22*Math.max(0,1-ph*3);ctx.globalAlpha=.9;gt2(String(n),cw/2+sx,y+bh+52,z,'#ff5a5a',0,900);ctx.globalAlpha=1;}
-  if(PM.inv>0){ctx.globalAlpha=.16*Math.pow(Math.min(1,PM.inv/1.5),2);ctx.fillStyle='#ff4a4a';ctx.fillRect(0,0,cw,ch);ctx.globalAlpha=1;}} // smooth fade instead of a 10 Hz strobe
+  if(PM.hitT>0){PM.hitT=Math.max(0,PM.hitT-fd*1.1);const a=Math.pow(PM.hitT,1.5),g=ctx.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.32,cw/2,ch/2,Math.hypot(cw,ch)*.6);
+    g.addColorStop(0,'rgba(255,40,40,0)');g.addColorStop(1,`rgba(255,40,40,${.62*a})`);ctx.fillStyle=g;ctx.fillRect(0,0,cw,ch);}} // smooth fade instead of a 10 Hz strobe
 
 // campaign objective readout: label + value on top, a thin meter underneath, clock to the right. Built to be read in a glance.
 function drawGoal(cx,y,sc){const C=CELLS[cs],o=Math.floor(cs/3),isB=C.g==='boss',w=Math.round(Math.min(240,cw*.27)*sc),x=cx-w/2-22*sc,ly=y-6*sc,my=y+9*sc,mh=Math.max(6,7*sc);
@@ -1838,6 +1845,13 @@ for(const [nm,k] of [['radar',.38],['swell',.45],['mission',.5],['goldChord',.5]
   A[nm]=function(...a){if(!this.ctx||!this.sfx)return f.apply(this,a);const ks='_s'+nm,kd='_d'+nm;
     if(!this[ks]){this[ks]=this.ctx.createGain();this[ks].gain.value=k;this[ks].connect(this.sfx);if(this.delay){this[kd]=this.ctx.createGain();this[kd].gain.value=k;this[kd].connect(this.delay);}}
     const s0=this.sfx,d0=this.delay;this.sfx=this[ks];if(this[kd])this.delay=this[kd];try{return f.apply(this,a);}finally{this.sfx=s0;this.delay=d0;}};}
+A.hurt=function(){if(!this.ctx||!this.sfx||this.dead)return;const c=this.ctx,t=c.currentTime;
+  const nb=c.createBuffer(1,c.sampleRate*.3|0,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);
+  const n=c.createBufferSource();n.buffer=nb;const f=c.createBiquadFilter();f.type='lowpass';f.Q.value=6;f.frequency.setValueAtTime(2400,t);f.frequency.exponentialRampToValueAtTime(180,t+.25);
+  const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.33,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.3);n.connect(f);f.connect(g);g.connect(this.sfx);n.start(t);n.stop(t+.32);
+  const o=c.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(240,t);o.frequency.exponentialRampToValueAtTime(48,t+.32);const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;
+  const og=c.createGain();og.gain.setValueAtTime(.0001,t);og.gain.exponentialRampToValueAtTime(.24,t+.01);og.gain.exponentialRampToValueAtTime(.0001,t+.36);o.connect(lp);lp.connect(og);og.connect(this.sfx);o.start(t);o.stop(t+.4);
+  if(this.music){const mg=this.music.gain,mv=.5*this.mv;mg.cancelScheduledValues(t);mg.setValueAtTime(mg.value,t);mg.linearRampToValueAtTime(mv*.35,t+.02);mg.setTargetAtTime(mv,t+.25,.2);}};
 const muteBtn=document.getElementById('mute'),volIn=document.getElementById('vol');
 function syncUI(){muteBtn.textContent=A.muted?'Sound off':'Sound on';volIn.value=Math.round(A.vol*100);try{store(LS,JSON.stringify({vol:A.vol,muted:A.muted,mv:A.mv,sv:A.sv,av:2}))}catch(e){}}
 // ================= touch joystick: nipplejs, mapped exactly like the gamepad's left stick =================
