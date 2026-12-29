@@ -1655,7 +1655,7 @@ function songNext(i){const J=SONG.J[i];if(J&&(i>=SONG.EXIT||(SONG.gap>=8&&Math.r
 function songTick(A){const c=A.ctx,B=SONG.map.bars,nb=B.length-1;
   if(!SONG.started){SONG.started=true;SONG.cur=0;SONG.t0=c.currentTime+.08;SONG.src=songSrc(A,B[0],SONG.t0,false);SONG.bars=[[SONG.t0,B[1]-B[0]]];}
   // gentle 'focus': muffled in menus, wide open in play
-  {const f=state==='play'||state==='clearing'?20000:1500;SONG.lp.frequency.setTargetAtTime(f,c.currentTime,.25);}
+  {const f=state==='play'||state==='clearing'?20000:1500;if(f!==SONG.lpT){SONG.lpT=f;const q=SONG.lp.frequency,t=c.currentTime;q.cancelScheduledValues(t);q.setValueAtTime(q.value,t);q.setTargetAtTime(f,t,.25);}}
   if(SONG.t0<c.currentTime-3||SONG.cur>=nb){try{SONG.src.s.stop();}catch(e){}SONG.cur=8;SONG.t0=c.currentTime+.05;SONG.src=songSrc(A,B[8],SONG.t0,true);} /* recover after a long stall */
   while(SONG.t0+(B[SONG.cur+1]-B[SONG.cur])<c.currentTime+.5){
     const i=SONG.cur,tb=SONG.t0+(B[i+1]-B[i]);let j=songNext(i);if(j>=nb)j=8;if(tb<c.currentTime+.03&&i+1<nb)j=i+1; /* too late to crossfade cleanly: keep playing */SONG.hist.push(i);if(SONG.hist.length>96)SONG.hist.shift();
@@ -1786,6 +1786,11 @@ const A={ctx:null,vol:.7,muted:false,mv:.85,sv:.5,inten:.06,step:0,next:0,lastCh
     for(let i=0;i<20;i++){const tt=t+.05+Math.random()*.9,f=rnd(140,700)*(1-(tt-t)*.5);this.bub(tt,f,rnd(.04,.1),.11,this.sfx,rnd(1.4,2.2));}},
   setInten(target,dt){this.inten+=(target-this.inten)*Math.min(1,dt*1.2);}
 };
+// tonal pings cut through phone speakers far more than the low booms do, so they get their own quieter sends
+for(const [nm,k] of [['radar',.38],['swell',.45],['mission',.5],['goldChord',.5],['milestone',.55],['kaching',.6],['feverStart',.65]]){const f=A[nm];if(typeof f!=='function')continue;
+  A[nm]=function(...a){if(!this.ctx||!this.sfx)return f.apply(this,a);const ks='_s'+nm,kd='_d'+nm;
+    if(!this[ks]){this[ks]=this.ctx.createGain();this[ks].gain.value=k;this[ks].connect(this.sfx);if(this.delay){this[kd]=this.ctx.createGain();this[kd].gain.value=k;this[kd].connect(this.delay);}}
+    const s0=this.sfx,d0=this.delay;this.sfx=this[ks];if(this[kd])this.delay=this[kd];try{return f.apply(this,a);}finally{this.sfx=s0;this.delay=d0;}};}
 const muteBtn=document.getElementById('mute'),volIn=document.getElementById('vol');
 function syncUI(){muteBtn.textContent=A.muted?'Sound off':'Sound on';volIn.value=Math.round(A.vol*100);try{store(LS,JSON.stringify({vol:A.vol,muted:A.muted,mv:A.mv,sv:A.sv,av:2}))}catch(e){}}
 // ================= touch joystick: nipplejs, mapped exactly like the gamepad's left stick =================
