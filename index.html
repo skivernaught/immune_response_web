@@ -795,6 +795,7 @@ let hits=[];let scrState='',scrT=9,pressFx={t:-9,x:0,y:0,w:0,h:0};const easeOut=
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();cv.focus();A.init();if(e.pointerType!=='mouse'&&!touch.used){touch.used=true;vigC=null;}
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(paused)for(const sl of SLD)if(x>=sl.x0-18&&x<=sl.x1+18&&Math.abs(y-sl.y)<sl.h/2){volDrag={s:sl,id:e.pointerId};sl.set(clamp((x-sl.x0)/(sl.x1-sl.x0),0,1));try{cv.setPointerCapture(e.pointerId)}catch(_){}HX.play('tick');return;}
   for(let i=hits.length-1;i>=0;i--){const h=hits[i];if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){if(h.w<cw*.9){pressFx={t:performance.now(),x:h.x,y:h.y,w:h.w,h:h.h,px:x,py:y};HX.play('tick');}h.fn();return;}}
   if(swimMode()&&e.pointerType!=='mouse'&&(state==='play'||state==='clearing')&&!paused&&alive){swim.t.set(e.pointerId,x<cw/2?-1:1);if(!swim.go){swim.go=true;swim.h=P.a;}try{cv.setPointerCapture(e.pointerId)}catch(_){}return;}
   if(touch.on&&e.pointerId!==touch.id&&e.pointerType!=='mouse'&&(state==='play'||state==='clearing'))return; // extra fingers / palm: ignored
@@ -803,7 +804,7 @@ cv.addEventListener('pointerdown',e=>{
   if(paused){paused=false;return;}
   if(state==='chart'||state==='fail'||state==='over'||state==='victory')confirm();
 });
-cv.addEventListener('pointermove',e=>{if(!touch.on||e.pointerId!==touch.id)return;e.preventDefault();
+cv.addEventListener('pointermove',e=>{if(volDrag&&e.pointerId===volDrag.id){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,sl=volDrag.s,v=clamp((x-sl.x0)/(sl.x1-sl.x0),0,1);const st=Math.round(v*20);if(st!==volDrag.st){volDrag.st=st;HX.play('tick');}sl.set(st/20);return;}if(!touch.on||e.pointerId!==touch.id)return;e.preventDefault();
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;touch.sx=x;touch.sy=y;
   let dx=x-touch.ax,dy=y-touch.ay;const d=Math.hypot(dx,dy);
   if(d>STK.r){touch.ax=x-dx/d*STK.r;touch.ay=y-dy/d*STK.r;dx=x-touch.ax;dy=y-touch.ay;} // thumb can't go past the rim; base slides like your thumb slipping on the cap
@@ -812,7 +813,7 @@ cv.addEventListener('pointermove',e=>{if(!touch.on||e.pointerId!==touch.id)retur
   if(m>=STK.dz&&((x<EG&&dx<0)||(x>cw-EG&&dx>0)||(y<EG&&dy<0)||(y>ch-EG&&dy>0))){const q=Math.hypot(dx,dy)||1;sx=dx/q;sy=dy/q;} // no glass left: full tilt
   touch.rx=sx;touch.ry=sy;if(sx||sy)touch.moved=true;
   const tilt=Math.hypot(sx,sy);if(tilt>.97&&!touch.rim){touch.rim=true;HX.play('tick',250);}else if(tilt<.85)touch.rim=false;});
-const endTouch=e=>{swim.t.delete(e.pointerId);if(e.pointerId===touch.id){touch.on=false;touch.vx=touch.vy=0;touch.rx=touch.ry=0;touch.id=-1;touch.pdx=touch.pdy=0;}};
+const endTouch=e=>{if(volDrag&&e.pointerId===volDrag.id){if(volDrag.s.label==='Effects'&&A.sv>0)try{A.chime();}catch(_){}volDrag=null;return;}swim.t.delete(e.pointerId);if(e.pointerId===touch.id){touch.on=false;touch.vx=touch.vy=0;touch.rx=touch.ry=0;touch.id=-1;touch.pdx=touch.pdy=0;}};
 cv.addEventListener('pointerup',endTouch);cv.addEventListener('pointercancel',endTouch);
 document.addEventListener('touchend',()=>A.init(),{passive:true});
 document.addEventListener('gesturestart',e=>e.preventDefault());
@@ -1383,15 +1384,18 @@ function modeCard(cx,top,w,u){const m=MODES[menuIdx]||MODES[0],x=cx-w/2;let y=to
   else if(menuIdx===3){const bd=board||[];bd.slice(0,4).forEach((r,i)=>row((i+1)+'.  '+(r.n||r.name||'---'),fmt(r.s||r.score||0),i===0));if(!bd.length)row('Top score','No runs yet');}
   return y;}
 const SHORT_SPAN={title:[-8,268],clear:[14,287],fail:[23,214],over:[18,241],lab:[10,271]};
-// 10-step volume bar: tap a step to set it; tapping the lowest step again silences the channel
-function volBar(label,x,y,w,h,v,set){const lw=Math.min(78,w*.3),tx=x+lw,tw=w-lw-46,n=10,g=3,sw=(tw-g*(n-1))/n,lv=Math.round(v*n);
-  rr(x-12,y-h/2,w+24,h,h/2);ctx.fillStyle='rgba(8,10,12,.62)';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.12)';ctx.stroke();
-  gt2(label,x+4,y,13,'#e6f3f0',0,800,'left');
-  for(let k=0;k<n;k++){const sx=tx+k*(sw+g),on=k<lv,bh=7+k*1.1;rr(sx,y+h*.18-bh,sw,bh,2);ctx.fillStyle=on?(label==='Music'?'#c69df2':'#7ff6e2'):'rgba(255,255,255,.14)';ctx.fill();
-    hits.push({x:sx-g/2,y:y-h/2,w:sw+g,h:h,fn:()=>{let nv=(k+1)/n;if(k===0&&lv===1)nv=0;set(nv);}});}
-  gt2(lv?lv*10+'%':'Off',x+w,y,12.5,lv?'#ffffff':'#ff8a8a',0,800,'right');}
-function setMusicVol(v){A.mv=v;A.init();if(v>0||A.sv>0)A.muted=false;A.applyVol();syncUI();}
-function setSfxVol(v){A.sv=v;A.init();if(v>0||A.mv>0)A.muted=false;A.applyVol();syncUI();if(v>0&&A.ctx)try{A.chime();}catch(e){}}
+// iOS-style volume slider: drag the knob or tap anywhere on the track; tap the label to mute/unmute that channel
+const SLD=[];let volDrag=null;
+function volSlider(label,col,x,y,w,h,v,set,prev){const lw=74,tx=x+lw,tw=w-lw-52,kx=tx+tw*v,live=volDrag&&volDrag.s&&volDrag.s.label===label;
+  rr(x-14,y-h/2,w+28,h,h/2);ctx.fillStyle='rgba(8,10,12,.66)';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle=live?col:'rgba(255,255,255,.12)';ctx.stroke();
+  gt2((v>0?'\u266a ':'\u2715 ')+label,x+2,y,13,v>0?'#e6f3f0':'#ff9a9a',0,800,'left');
+  rr(tx,y-3,tw,6,3);ctx.fillStyle='rgba(255,255,255,.16)';ctx.fill();if(v>0){rr(tx,y-3,Math.max(6,tw*v),6,3);ctx.fillStyle=col;ctx.fill();}
+  ctx.beginPath();ctx.arc(kx,y,live?14:12,0,TAU);ctx.fillStyle='#ffffff';if(!FAST()){ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=6;}ctx.fill();ctx.shadowBlur=0;
+  gt2(v>0?Math.round(v*100)+'%':'Off',x+w,y,12.5,v>0?'#ffffff':'#ff9a9a',0,800,'right');
+  SLD.push({label,x0:tx,x1:tx+tw,y,h:h+16,set});
+  hits.push({x:x-14,y:y-h/2,w:lw-4,h:h,fn:()=>set(v>0?0:(prev>0?prev:.7))});}
+function setMusicVol(v){if(v>0)A.mvLast=v;A.mv=v;A.init();if(v>0||A.sv>0)A.muted=false;A.applyVol();syncUI();}
+function setSfxVol(v){if(v>0)A.svLast=v;A.sv=v;A.init();if(v>0||A.mv>0)A.muted=false;A.applyVol();syncUI();const n=performance.now();if(v>0&&A.ctx&&n-(A.lastVolChime||0)>140){A.lastVolChime=n;try{A.chime();}catch(e){}}}
 function drawOverlay(){const PBY=pb.y;
   if(!(ch>cw*1.1)&&ch<560){const topY=Math.max(safe.t,12),usableH=ch-Math.max(safe.b,14)-topY,inPlay=state==='play'||state==='clearing';
     const sp=paused&&inPlay?(mode==='campaign'?[16,362]:[16,224]):!inPlay?SHORT_SPAN[state]:null;
@@ -1586,9 +1590,9 @@ function drawOverlay_(){
     const tot=save.med.reduce((a,b)=>a+b,0);gt2(tot+' / 45 medals',cx,cy-60*u,26*u,'#ffd23a','#ff9a1f',800);
     ctx.globalAlpha=pulse;gt2(touch.used?'Tap to continue':'Space or A for the organ map',cx,cy+60*u,24*u,'#ffffff','#3cf0ff',700);ctx.globalAlpha=1;
   }
-  if(paused){hits.length=0;dim(.6);gt2('PAUSED',cx,short?pb.y+40:cy-90*u,short?40:80*u,'#ffffff','#3cf0ff',900);
+  if(paused){hits.length=0;SLD.length=0;dim(.6);if(SONG.status){ctx.globalAlpha=.7;gt2(SONG.status,safe.l+16,safe.t+14,11,SONG.failed?'#ff9a9a':'#cfe8e2',0,700,'left');ctx.globalAlpha=1;}gt2('PAUSED',cx,short?pb.y+40:cy-90*u,short?40:80*u,'#ffffff','#3cf0ff',900);
     const bw3=Math.min(200*u,(cw-48)/3);if(port){const bw=Math.min(300,cw-48),hb=(bw-12)/2;button('Resume',cx,cy+10*u,bw,58,true,()=>{paused=false;});button(A.muted?'Sound: Off':'Sound: On',cx-hb/2-6,cy+10*u+66,hb,50,false,()=>toggleMute());button('Quit',cx+hb/2+6,cy+10*u+66,hb,50,false,()=>quitToMenu());}else if(short){const bw2=Math.min(200,(cw-safe.l-safe.r-80)/2),yb=pb.y+92;button('Resume',cx-bw2/2-8,yb,bw2,48,true,()=>{paused=false;});button('Quit',cx+bw2/2+8,yb,bw2,48,false,()=>quitToMenu());
-      const vw=Math.min(300,(cw-safe.l-safe.r-110)/2),vy=pb.y+148;volBar('Music',cx-vw-28,vy,vw,40,A.mv,setMusicVol);volBar('Effects',cx+28,vy,vw,40,A.sv,setSfxVol);}
+      const vw=Math.min(300,(cw-safe.l-safe.r-110)/2),vy=pb.y+148;volSlider('Music','#c69df2',cx-vw-30,vy,vw,42,A.mv,setMusicVol,A.mvLast);volSlider('Effects','#7ff6e2',cx+30,vy,vw,42,A.sv,setSfxVol,A.svLast);}
      else{button('Resume',cx-bw3*1.08,cy+20*u,bw3,Math.max(52,70*u),true,()=>{paused=false;});button(A.muted?'Sound: Off':'Sound: On',cx,cy+20*u,bw3,Math.max(52,70*u),false,()=>toggleMute());}if(!port&&!short)button('Quit',cx+bw3*1.08,cy+20*u,bw3,Math.max(52,70*u),false,()=>quitToMenu());
     {const fxL='Visuals: '+(OPT.fx===-1?'Auto':OPT.fx?'Full':'Low'),fxF=()=>{OPT.fx=OPT.fx===-1?(RMQ.matches?1:0):OPT.fx===1?0:-1;saveOpt();},gfL='Graphics: '+(OPT.gfx===-1?'Auto':OPT.gfx?'Full':'Fast'),gfF=()=>{OPT.gfx=OPT.gfx===-1?1:OPT.gfx===1?0:-1;autoFast=false;dprCap=OPT.gfx===0?1.25:1.5;vigC=null;saveOpt();resize();},hpL=OPT.hap?'Haptics: On':'Haptics: Off',hpF=()=>{OPT.hap=OPT.hap?0:1;saveOpt();if(OPT.hap)triggerHaptic('medium');};
      let my;
@@ -1631,9 +1635,14 @@ function render(){
 // map = bar start times + seamless jump targets (built offline from the track); never runs into the ending, never repeats the same path
 const SONG={key:-5 /* Phagocyte (original score) is in E minor, 120 BPM; effects are written in A minor */,want:true,failed:false,buf:null,map:{"bars":[0.0,2.0,4.0,6.0,8.0,10.0,12.0,14.0,16.0,18.0,20.0,22.0,24.0,26.0,28.0,30.0,32.0,34.0,36.0,38.0,40.0,42.0,44.0,46.0,48.0,50.0,52.0,54.0,56.0,58.0,60.0,62.0,64.0,66.0,68.0,70.0,72.0,74.0,76.0,78.0,80.0,82.0,84.0,86.0,88.0,90.0,92.0,94.0,96.0],"jumps":{"15":[[40,0.85]],"23":[[32,0.8],[8,0.7]],"31":[[8,0.75]],"39":[[16,0.85],[8,0.8]],"47":[[8,0.95],[16,0.9],[32,0.85],[24,0.7]]}},cur:0,t0:0,gap:0,hist:[],src:null,out:null,lp:null,started:false};
 SONG.J={};for(const k in SONG.map.jumps)SONG.J[+k]=SONG.map.jumps[k];SONG.EXIT=Math.max(...Object.keys(SONG.J).map(Number).filter(i=>SONG.J[i].some(([j])=>j>=4)));
-function songLoad(A){const c=A.ctx;try{fetch('phagocyte.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>new Promise((ok,no)=>c.decodeAudioData(b,ok,no))).then(buf=>{SONG.buf=buf;
-    SONG.lp=c.createBiquadFilter();SONG.lp.type='lowpass';SONG.lp.frequency.value=20000;SONG.lp.Q.value=.5;SONG.eq=c.createBiquadFilter();SONG.eq.type='peaking';SONG.eq.frequency.value=2400;SONG.eq.Q.value=.8;SONG.eq.gain.value=-4.5;
-    SONG.duck=c.createGain();SONG.duck.gain.value=1;SONG.out=c.createGain();SONG.out.gain.value=.5;SONG.out.connect(SONG.eq);SONG.eq.connect(SONG.duck);SONG.duck.connect(SONG.lp);SONG.lp.connect(A.music);A.key=SONG.key;}).catch(()=>{SONG.failed=true;});}catch(e){SONG.failed=true;}}
+function songFetch(url){return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();}).catch(()=>new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('GET',url);x.responseType='arraybuffer';x.onload=()=>x.response&&x.response.byteLength>1000?ok(x.response):no(new Error('empty file ('+x.status+')'));x.onerror=()=>no(new Error('file not found'));x.send();}));}
+function songDecode(c,b){return new Promise((ok,no)=>{try{const p=c.decodeAudioData(b,ok,e=>no(e||new Error('could not decode')));if(p&&p.then)p.then(ok,()=>{});}catch(e){no(e);}});}
+function songLoad(A){const c=A.ctx,tries=['phagocyte.m4a','phagocyte.mp3'],errs=[];SONG.status='Loading music\u2026';
+  const next=k=>{if(k>=tries.length){SONG.failed=true;SONG.status='Backup music \u00b7 '+errs.join(' / ');return;}
+    songFetch(tries[k]).then(b=>songDecode(c,b)).then(buf=>{SONG.buf=buf;SONG.status='Now playing: Phagocyte';
+      SONG.lp=c.createBiquadFilter();SONG.lp.type='lowpass';SONG.lp.frequency.value=20000;SONG.lp.Q.value=.5;SONG.eq=c.createBiquadFilter();SONG.eq.type='peaking';SONG.eq.frequency.value=2400;SONG.eq.Q.value=.8;SONG.eq.gain.value=-4.5;
+    SONG.duck=c.createGain();SONG.duck.gain.value=1;SONG.out=c.createGain();SONG.out.gain.value=.5;SONG.out.connect(SONG.eq);SONG.eq.connect(SONG.duck);SONG.duck.connect(SONG.lp);SONG.lp.connect(A.music);A.key=SONG.key;}).catch(e=>{errs.push(tries[k].split('.').pop()+': '+((e&&(e.message||e.name))||'failed'));next(k+1);});};
+  try{next(0);}catch(e){SONG.failed=true;SONG.status='Backup music \u00b7 '+(e.message||'error');}}
 function songDuck(depth,rel){if(!SONG.duck||!A.ctx)return;const g=SONG.duck.gain,t=A.ctx.currentTime,cur=Math.max(.05,g.value),d=Math.max(.05,Math.min(cur,1-depth));g.cancelScheduledValues(t);g.setValueAtTime(cur,t);g.linearRampToValueAtTime(d,t+.012);g.setTargetAtTime(1,t+.06,rel/3);}
 function songSrc(A,offset,when,fadeIn){const c=A.ctx,g=c.createGain(),s=c.createBufferSource();s.buffer=SONG.buf;s.connect(g);g.connect(SONG.out);
   if(fadeIn){const X=.03,cv=new Float32Array(16);for(let k=0;k<16;k++)cv[k]=Math.sin(k/15*Math.PI/2);g.gain.setValueAtTime(0,when);g.gain.setValueCurveAtTime(cv,when,X);}
