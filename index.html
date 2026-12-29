@@ -346,7 +346,7 @@ function organArt(o){
 }
 // ---------- mobile fast path: every blend-mode layer is baked once, nothing composited per frame ----------
 // Phones start with the full look; Auto drops to the fast path only if the frame rate actually suffers.
-let autoFast=false;const FAST=()=>touch.used&&(OPT.gfx===0||(OPT.gfx===-1&&autoFast));
+let autoFast=false,liteFx=false;const FAST=()=>touch.used&&(OPT.gfx===0||(OPT.gfx===-1&&autoFast));
 const baked={};
 function bakedDeep(o){const k=o+'_'+save.lens;if(baked[k])return baked[k];
   const c=document.createElement('canvas');c.width=DW;c.height=DH;const q=c.getContext('2d');q.drawImage(organArt(o).deep,0,0);
@@ -1021,8 +1021,8 @@ function drawBackdrop(){
 }
 function drawFilaments(){
   world();const fast=FAST();
-  if(!fast||!filTub||(++filFrame&1)){const tub=new Path2D(),act=new Path2D();
-  for(const f of FIL){if(fast){if(!f.bx)filBox(f);if(f.bx[1]<VX0||f.bx[0]>VX1||f.bx[3]<VY0||f.bx[2]>VY1)continue;}const p=f.kind?act:tub,n=f.x.length;
+  if(!filTub||(++filFrame&1)||!(fast||touch.used)){const tub=new Path2D(),act=new Path2D();
+  for(const f of FIL){if(!f.bx)filBox(f);if(f.bx[1]<VX0-20||f.bx[0]>VX1+20||f.bx[3]<VY0-20||f.bx[2]>VY1+20)continue;const p=f.kind?act:tub,n=f.x.length;
     for(let i=0;i<n;i++){sampleGrid(f.x[i],f.y[i]);FX[i]=f.x[i]+SGX*1.4;FY[i]=f.y[i]+SGY*1.4;}
     p.moveTo(FX[0],FY[0]);for(let i=1;i<n-1;i++)p.quadraticCurveTo(FX[i],FY[i],(FX[i]+FX[i+1])/2,(FY[i]+FY[i+1])/2);p.lineTo(FX[n-1],FY[n-1]);}
   filTub=tub;filAct=act;}const tub=filTub,act=filAct;
@@ -1032,12 +1032,12 @@ function drawFilaments(){
   ctx.lineWidth=1.2;ctx.strokeStyle='rgba(22,21,18,.2)';ctx.stroke(act);
 }
 function drawGrain(){
-  if(FAST()||HEAVY())return;
+  if(FAST()||HEAVY()||touch.used)return; // phones: grain is baked into the backdrop; the live full-screen overlay blend isn't worth its cost
   if(!grainPat)grainPat=ctx.createPattern(grainC,'repeat');
   world();grainPat.setTransform(new DOMMatrix().translate(R()*256,R()*256));
   ctx.save();ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.28;ctx.fillStyle=grainPat;ctx.fillRect(-20,-20,W+40,H+40);ctx.restore();
 }
-function drawBokeh(){if(FAST()||HEAVY())return;for(const b of OB){ctx.globalAlpha=b.d*.55;spr(sprBokeh,b.x,b.y,0,b.s*2.6,b.s*2.6);}ctx.globalAlpha=1;}
+function drawBokeh(){if(FAST()||HEAVY()||liteFx)return;for(const b of OB){ctx.globalAlpha=b.d*.55;spr(sprBokeh,b.x,b.y,0,b.s*2.6,b.s*2.6);}ctx.globalAlpha=1;}
 function drawDarkfield(){
   ctx.setTransform(dpr,0,0,dpr,0,0);const cx=pb.x+pb.w/2,cy=pb.y+pb.h/2,rad=Math.hypot(pb.w,pb.h)/2;
   ctx.drawImage(vignette(),0,0,cw,ch);if(heatK>0){ctx.globalAlpha=heatK;ctx.drawImage(heatVig(),0,0,cw,ch);ctx.globalAlpha=1;}
@@ -1090,7 +1090,7 @@ function drawLyso(){
 function drawOffscreen(){
   const Z=zoomNow(),hw=pb.w/(2*Z),hh=pb.h/(2*Z),x0=cam.x-hw+18,x1=cam.x+hw-18,y0=cam.y-hh+18,y1=cam.y+hh-18;if(cam.t<.3)return;
   world();const pth=new Path2D();let any=false;
-  for(let i=0;i<EMAX;i++){if(es[i]!==1)continue;const x=ex[i],y=ey[i];if(x>x0&&x<x1&&y>y0&&y<y1)continue;
+  let na=0;for(let i=0;i<EMAX&&na<40;i++){if(es[i]!==1)continue;const x=ex[i],y=ey[i];if(x>x0&&x<x1&&y>y0&&y<y1)continue;na++;
     const cx=clamp(x,x0,x1),cy=clamp(y,y0,y1),a=Math.atan2(y-cam.y,x-cam.x);
     pth.moveTo(cx+Math.cos(a)*7,cy+Math.sin(a)*7);pth.lineTo(cx+Math.cos(a+2.4)*6,cy+Math.sin(a+2.4)*6);pth.lineTo(cx+Math.cos(a-2.4)*6,cy+Math.sin(a-2.4)*6);pth.closePath();any=true;}
   if(any){ctx.globalAlpha=.5+.3*Math.sin(time*14);ctx.fillStyle='#3d8bff';ctx.fill(pth);ctx.lineWidth=1;ctx.strokeStyle=INK;ctx.stroke(pth);ctx.globalAlpha=1;}
@@ -1171,18 +1171,18 @@ function drawTexts(){
   world();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   const fast=FAST();if(!TXF[0].f)for(const b of TXF)b.f=`900 ${b.z}px ${FONT}`;
   for(const o of TXT){if(o.t<=0)continue;const a=Math.min(1,o.t*1.5),pop=1+Math.max(0,o.t-1.1)*2.5,b=o.z<29?TXF[0]:o.z<40?TXF[1]:TXF[2],sc=pop*o.z/b.z;
-    ctx.font=b.f;ctx.globalAlpha=a;{const tw=ctx.measureText(o.s).width*K;let s2=Math.min(sc,(cv.width-24*dpr)/tw);const hw=tw*s2/2+10*dpr,sl=safe.l*dpr,sr=safe.r*dpr,px=clamp(OX+o.x*K,hw+sl,Math.max(hw+sl,cv.width-hw-sr)),hh=o.z*K*s2*.62,top=(safe.t+(hudC?62:96)+(banners.length?70:0))*dpr+hh,py=clamp(OY+o.y*K,top,Math.max(top,cv.height-(safe.b+18)*dpr-hh));ctx.setTransform(K*s2,0,0,K*s2,px,py);}
+    ctx.font=b.f;ctx.globalAlpha=a;{if(o.ms!==o.s||o.mf!==b.f){o.ms=o.s;o.mf=b.f;o.mw=ctx.measureText(o.s).width;}const tw=o.mw*K;let s2=Math.min(sc,(cv.width-24*dpr)/tw);const hw=tw*s2/2+10*dpr,sl=safe.l*dpr,sr=safe.r*dpr,px=clamp(OX+o.x*K,hw+sl,Math.max(hw+sl,cv.width-hw-sr)),hh=o.z*K*s2*.62,top=(safe.t+(hudC?62:96)+(banners.length?70:0))*dpr+hh,py=clamp(OY+o.y*K,top,Math.max(top,cv.height-(safe.b+18)*dpr-hh));ctx.setTransform(K*s2,0,0,K*s2,px,py);}
     if(!fast){ctx.lineWidth=6/sc;ctx.strokeStyle='rgba(14,13,11,.9)';ctx.strokeText(o.s,0,0);}else{ctx.fillStyle='rgba(10,10,8,.55)';ctx.fillText(o.s,1.5,2);}
     ctx.fillStyle=o.c;ctx.fillText(o.s,0,0);}
   ctx.globalAlpha=1;world();
 }
 // ---------- HUD & menus ----------
 function gt2(s,x,y,size,col,glow,weight,align){ctx.font=`${weight||700} ${size}px ${FONT}`;ctx.textAlign=align||'center';
-  if(glow&&FAST()&&(state==='play'||state==='clearing')&&!paused){const ga=ctx.globalAlpha;ctx.globalAlpha=ga*.35;ctx.lineJoin='round';ctx.lineWidth=Math.max(2,size*.2);ctx.strokeStyle=glow;ctx.strokeText(s,x,y);ctx.globalAlpha=ga;glow=0;}
+  if(glow&&(FAST()||touch.used)&&(state==='play'||state==='clearing')&&!paused){const ga=ctx.globalAlpha;ctx.globalAlpha=ga*.35;ctx.lineJoin='round';ctx.lineWidth=Math.max(2,size*.2);ctx.strokeStyle=glow;ctx.strokeText(s,x,y);ctx.globalAlpha=ga;glow=0;}
   if(glow){ctx.shadowColor=glow;ctx.shadowBlur=size*.55;}ctx.fillStyle=col;ctx.fillText(s,x,y);ctx.shadowBlur=0;}
 function gtFit(t,x,y,maxW,size,col,glow,weight,align){ctx.font=`${weight||700} ${size}px ${FONT}`;const w=ctx.measureText(t).width;gt2(t,x,y,w>maxW?size*maxW/w:size,col,glow,weight,align);}
 function capsLbl(t,x,y,col,al){ctx.font=`800 10px ${FONT}`;ctx.textAlign=al||'left';const ls='letterSpacing'in ctx;if(ls)ctx.letterSpacing='1.6px';ctx.fillStyle=col;ctx.fillText(t,x+(ls&&al==='right'?1.6:0),y);if(ls)ctx.letterSpacing='0px';}
-function bar(x,y,w,h,f,col){rr(x,y,w,h,h/2);ctx.fillStyle='rgba(255,255,255,.08)';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1;ctx.stroke();const fw=Math.max(h,w*clamp(f,0,1));if(f>0){rr(x,y,fw,h,h/2);if(!FAST()){ctx.shadowColor=col;ctx.shadowBlur=10;}ctx.fillStyle=col;ctx.fill();ctx.shadowBlur=0;}}
+function bar(x,y,w,h,f,col){rr(x,y,w,h,h/2);ctx.fillStyle='rgba(255,255,255,.08)';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1;ctx.stroke();const fw=Math.max(h,w*clamp(f,0,1));if(f>0){rr(x,y,fw,h,h/2);if(!FAST()&&!(touch.used&&state==='play')){ctx.shadowColor=col;ctx.shadowBlur=10;}ctx.fillStyle=col;ctx.fill();ctx.shadowBlur=0;}}
 const tut={ph:0,t:0,mv:0,k0:0};
 function drawTut(){
   if(OPT.tut>=2||state!=='play'||!alive||paused)return;
@@ -1622,7 +1622,7 @@ function render(){
   drawBackdrop();drawFilaments();world();if(!FAST()){ctx.fillStyle='rgba(150,148,140,.22)';ctx.fillRect(-120,-100,W+240,H+200);}if(LENS[save.lens].c&&!FAST()){ctx.save();ctx.globalCompositeOperation='color';ctx.globalAlpha=.3;ctx.fillStyle=LENS[save.lens].c;ctx.fillRect(-120,-100,W+240,H+200);ctx.restore();}if(touch.used)drawThumbPad();drawMotes();drawMembrane();drawEnergy();drawVesicles();drawLyso();drawBoss();drawEnemies();drawOffscreen();drawPlayer();drawShocks();drawSparks();drawBokeh();drawGrain();if(feverT>0){world();ctx.fillStyle=`rgba(255,${140+30*Math.sin(time*5)|0},60,${.09+.04*Math.sin(time*7)})`;ctx.fillRect(-120,-100,W+240,H+200);}if(psy>.02&&HS){ctx.setTransform(dpr,0,0,dpr,0,0);const h=time*140,a=Math.min(1,psy),g=ctx.createLinearGradient(cw*(.5+.5*Math.cos(time*.9)),0,cw*(.5-.5*Math.cos(time*.9)),ch);g.addColorStop(0,`hsla(${h%360},100%,58%,${a})`);g.addColorStop(.5,`hsla(${(h+120)%360},100%,58%,${a})`);g.addColorStop(1,`hsla(${(h+240)%360},100%,58%,${a})`);
     ctx.globalCompositeOperation=FAST()?'source-over':'overlay';ctx.globalAlpha=FAST()?.2:.45;ctx.fillStyle=g;ctx.fillRect(0,0,cw,ch);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
   drawTexts();
-  ctx.setTransform(dpr,0,0,dpr,0,0);if(!FAST()){ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=.3;ctx.drawImage(lampC,0,0,cw,ch);}ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  ctx.setTransform(dpr,0,0,dpr,0,0);if(!FAST()&&!liteFx){ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=.3;ctx.drawImage(lampC,0,0,cw,ch);}ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   ctx.restore();
   {const hot=mode==='campaign'&&state==='play'&&alive&&!paused&&run.time<10?(.55+.45*Math.sin(time*6))*(1-run.time/10*.6):0;heatK+=(hot-heatK)*Math.min(1,frameDt*8);if(heatK<.01)heatK=0;}
   hits=[];drawDarkfield();drawHUD();if(PM.on&&(state==='play'||state==='clearing'))drawPulseHUD();drawOverlay();
@@ -1683,7 +1683,7 @@ const A={ctx:null,vol:.7,muted:false,mv:.85,sv:.5,inten:.06,step:0,next:0,lastCh
   },
   ok(){return this.ctx&&this.ctx.state==='running';},
   // voice budget: creating Web Audio nodes is main-thread work, so chains get a capped number of voices per 100 ms
-  allow(n){const t=performance.now();if(t-(this.vt||0)>100){this.vt=t;this.vc=0;}const max=touch.used?22:34;if((this.vc||0)+n>max)return false;this.vc=(this.vc||0)+n;return true;},
+  allow(n){const t=performance.now();if(t-(this.vt||0)>100){this.vt=t;this.vc=0;}const max=touch.used?16:34;if((this.vc||0)+n>max)return false;this.vc=(this.vc||0)+n;return true;},
   stasis(on){if(!this.ok()||!this.uw)return;const t=this.ctx.currentTime,f=this.uw.frequency;f.cancelScheduledValues(t);f.setValueAtTime(f.value,t);
     if(on){f.setTargetAtTime(520,t,.03);this.squish(t,.16,900,240,3,.05);}
     else{f.setTargetAtTime(20000,t,.012);const g=this.g(this.sfx);this.env(g,t,.002,.06,.05);this.osc('sine',1400,t,.08,g).frequency.exponentialRampToValueAtTime(2600,t+.05);}},
@@ -1774,7 +1774,7 @@ const A={ctx:null,vol:.7,muted:false,mv:.85,sv:.5,inten:.06,step:0,next:0,lastCh
     {const g=this.g(this.sfx);this.env(g,t,.001,.035,.04);const o=this.osc('square',1800,t,.06,g);o.frequency.exponentialRampToValueAtTime(600,t+.04);}},
   feverStart(){if(!this.ok())return;const t=this.ctx.currentTime;this.squish(t,.6,500,7000,2,.08);[0,7,12,16].forEach((iv,j)=>{const g=this.g(this.sfx);g.connect(this.delay);this.env(g,t+j*.05,.01,.05,.8);this.osc('triangle',mtof(69+this.key+iv),t+j*.05,.9,g);});},
   duck(){this.dead=true;if(this.music){this.music.gain.cancelScheduledValues(this.ctx.currentTime);this.music.gain.setTargetAtTime(0,this.ctx.currentTime,.03);}},
-  unduck(){this.dead=false;if(this.music){this.music.gain.cancelScheduledValues(this.ctx.currentTime);this.music.gain.setTargetAtTime(.5,this.ctx.currentTime,.35);}},
+  unduck(){this.dead=false;if(this.music){this.music.gain.cancelScheduledValues(this.ctx.currentTime);this.music.gain.setTargetAtTime(.5*this.mv,this.ctx.currentTime,.35);}},
   warn(){if(!this.ok())return;const t=this.ctx.currentTime;if(t-this.lastWarn<.4)return;this.lastWarn=t;
     // low gurgle of budding cells
     this.gloop(t,220,420,.32,.1,55);this.fizz(t,4,.25,160,380,.07);},
@@ -1885,10 +1885,10 @@ function loop(now){
 function loop_(now){
   let dt=(now-last)/1000;last=now;if(!(dt>0))dt=0;if(dt>.1)dt=.1;frameDt=dt;
   pollPad(dt);
-  if(touch.used&&(state==='play'||state==='clearing')&&!paused&&performance.now()>perfHold&&(dprCap>1||(OPT.gfx===-1&&!autoFast))){perfEma+=(Math.min(dt,1/30)-perfEma)*.06;perfJit+=(Math.abs(dt-perfEma)-perfJit)*.06;
+  if(touch.used&&(state==='play'||state==='clearing')&&!paused&&performance.now()>perfHold&&(!liteFx||dprCap>1||(OPT.gfx===-1&&!autoFast))){perfEma+=(Math.min(dt,1/30)-perfEma)*.06;perfJit+=(Math.abs(dt-perfEma)-perfJit)*.06;
     // a rock-steady ~30 fps is a system cap (e.g. Low Power Mode), not overload: cutting effects can't help, so keep the look
     const capped=perfEma>1/40&&perfJit<.0015;perfT=perfEma>1/50&&!capped?perfT+dt:0;
-    if(perfT>3){if(dprCap>1.3)dprCap=1.25;else if(OPT.gfx===-1&&!autoFast){autoFast=true;vigC=null;}else dprCap=1;perfT=0;perfEma=1/60;resize();}}
+    if(perfT>3){if(!liteFx)liteFx=true;else if(dprCap>1.3)dprCap=1.25;else if(OPT.gfx===-1&&!autoFast){autoFast=true;vigC=null;}else dprCap=1;perfT=0;perfEma=1/60;resize();}}
   fc++;ft+=dt;perfMax=Math.max(perfMax,dt);if(ft>=.5){fps=Math.round(fc/ft);perfAvg=ft/fc*1000;perfShowMax=perfMax*1000;perfMax=0;fc=0;ft=0;}
   if(state!==scrState){scrState=state;scrT=0;}else scrT+=dt;
   if(state!=='play'&&state!=='clearing')overT+=dt;
