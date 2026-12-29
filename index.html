@@ -460,13 +460,17 @@ function burst(x,y,n,v0,v1,life,col){n=Math.min(48,HEAVY()?Math.ceil(n*.35):n);f
 function calloutChain(x,y,s,c,z){for(const o of TXT)if(o.ch&&o.t>0){o.s=s;o.c=c;o.z=Math.max(o.z,z);o.t=1.3;o.x=clamp(x,180,W-180);o.y=clamp(y,60,H-40);return;}callout(x,y,s,c,z);TXT[(txCur+TXT.length-1)%TXT.length].ch=1;}
 function callout(x,y,s,c,z){for(let n=0;n<4;n++){let hit=false;for(const q of TXT)if(q.t>.4&&Math.abs(q.y-y)<(q.z+z)*.55&&Math.abs(q.x-x)<260){hit=true;break;}if(!hit)break;y-=(z+8);}const o=TXT[txCur];txCur=(txCur+1)%TXT.length;o.t=1.3;o.ch=0;o.x=clamp(x,180,W-180);o.y=clamp(y,60,H-40);o.s=s;o.c=c;o.z=z;}
 function shock(x,y,r,k){const i=wCur;wCur=(wCur+1)%WMAX;wx[i]=x;wy[i]=y;wt[i]=0;wr[i]=r;wkd[i]=k||0;}
-let sbCT=-1,sbWall=0;function songBeat(){if(!(SONG.want&&SONG.buf&&SONG.bars&&A.ctx)||A.ctx.state!=='running')return null;{const ct=A.ctx.currentTime,w=performance.now();if(ct!==sbCT){sbCT=ct;sbWall=w;}else if(w-sbWall>250)return null;}const now=A.ctx.currentTime-(A.ctx.outputLatency||A.ctx.baseLatency||0);let e=null;for(const b of SONG.bars) /* line up with what you actually hear */if(b[0]<=now)e=b;if(!e)return null;const bl=e[1]/4,k=Math.floor((now-e[0])/(bl/2));return{bl,key:e[0].toFixed(3)+':'+k};}
-const BQ=[];let bqKey='';
-function spawnEnemy(x,y,delay){if((state==='play'||state==='clearing')&&songBeat()){if(BQ.length<EMAX)BQ.push([x,y,delay||0,performance.now()]);return;}spawnEnemyNow(x,y,delay);}
-function beatSpawns(){{const w=performance.now();while(BQ.length&&w-BQ[0][3]>450){const q=BQ.shift();spawnEnemyNow(q[0],q[1],q[2]);}}const b=songBeat();if(!b){while(BQ.length){const q=BQ.shift();spawnEnemyNow(q[0],q[1],q[2]);}return;}if(b.key===bqKey)return;bqKey=b.key;
-  let n=Math.min(BQ.length,14);while(n-->0){const q=BQ.shift();const before=eCount;spawnEnemyNow(q[0],q[1],0);if(eCount>before){const i=(eHint-1+EMAX)%EMAX;et[i]=b.bl*3+Math.round(q[2]/(b.bl/2))*(b.bl/2);}}}
+let sbCT=-1,sbWall=0;function songBeat(){if(!(SONG.want&&SONG.buf&&SONG.bars&&A.ctx)||A.ctx.state!=='running')return null;{const ct=A.ctx.currentTime,w=performance.now();if(ct!==sbCT){sbCT=ct;sbWall=w;}else if(w-sbWall>250)return null;}const now=A.ctx.currentTime-(A.ctx.outputLatency||A.ctx.baseLatency||0);let e=null;for(const b of SONG.bars) /* line up with what you actually hear */if(b[0]<=now)e=b;if(!e)return null;const bl=e[1]/4,ph=now-e[0],k=Math.floor(ph/(bl/2));return{bl,ph,key:e[0].toFixed(3)+':'+k};}
+// Enemies always spawn the moment the game asks for them. The music only shapes WHEN they finish materializing:
+// the appear-in timer is stretched by up to one 8th note so each one pops into existence on the beat.
+// No queue, no waiting on the audio clock, so spawning can never stall.
+const BQ=[];
+function spawnEnemy(x,y,delay){const before=eCount;spawnEnemyNow(x,y,delay);if(eCount===before||!(state==='play'||state==='clearing'))return;
+  const b=songBeat();if(!b)return;const i=(eHint-1+EMAX)%EMAX,e8=b.bl/2,base=et[i],into=b.ph%e8,pad=(e8-((into+base)%e8))%e8;et[i]=base+pad;ett[i]=et[i];}
+function beatSpawns(){}
+const epo=new Float32Array(EMAX),ett=new Float32Array(EMAX),erk=new Float32Array(EMAX);let ringK=1;
 function spawnEnemyNow(x,y,delay){
-  for(let n=0;n<EMAX;n++){const i=(eHint+n)%EMAX;if(!es[i]){es[i]=1;ex[i]=x;ey[i]=y;evx[i]=evy[i]=0;esvx[i]=esvy[i]=0;et[i]=1.45+delay;eph[i]=R()*TAU;ea[i]=R()*TAU;eCount++;eHint=i+1;gridForce(x,y,55,-110);return;}}
+  for(let n=0;n<EMAX;n++){const i=(eHint+n)%EMAX;if(!es[i]){es[i]=1;ex[i]=x;ey[i]=y;evx[i]=evy[i]=0;esvx[i]=esvy[i]=0;et[i]=1.45+delay;ett[i]=et[i];epo[i]=0;erk[i]=ringK;eph[i]=R()*TAU;ea[i]=R()*TAU;eCount++;eHint=i+1;gridForce(x,y,55,-110);return;}}
 }
 let gAct=0,gMerge=0;
 function spawnEnergy(x,y,gold){
@@ -499,7 +503,8 @@ function recycleFar(need){
 }
 function spawnWave(){
   const want=waveSize();if(EMAX-eCount<want)recycleFar(want-(EMAX-eCount));
-  const n=Math.min(want,EMAX-eCount);if(n<3)return;
+  const n=Math.min(want,EMAX-eCount);if(n<3)return;ringK=clamp(1.2-n/36,.38,1);try{spawnWaveIn(n);}finally{ringK=1;}}
+function spawnWaveIn(n){
   const CP=mode==='campaign'&&CELLS[cs]&&CELLS[cs].pool;
   const pool=CP?CP:T<15?['cluster','corners']:T<45?['cluster','corners','line','cluster']:['cluster','corners','line','perimeter','dense','corners'];
   const kind=pool[R()*pool.length|0];
@@ -907,7 +912,7 @@ function updateEnemies(dt){
   const maxSp=(150+175*Math.min(1,T/170))*dp.sp,ms2=maxSp*maxSp,ACC=1300,SEP=15,SEP2=SEP*SEP,AL2=26*26;
   const live=alive&&state==='play',kr=10.5+ST.hit+(touch.used?HITB:0),hv=HEAVY();let near=0,nd=1e9,ni=-1;if(packCD>0)packCD-=dt;
   for(let i=0;i<EMAX;i++){const s=es[i];if(!s)continue;
-    if(s===1){et[i]-=dt;if(et[i]<=0){es[i]=2;}continue;}
+    if(s===1){et[i]-=dt;if(et[i]<=0){es[i]=2;epo[i]=1;}continue;}
     let dx=P.x-ex[i],dy=P.y-ey[i];const d=Math.hypot(dx,dy)+.001;dx/=d;dy/=d;
     const w=Math.sin(time*2.3+eph[i])*35;
     let ax=dx*ACC-dy*w,ay=dy*ACC+dx*w;
@@ -1099,9 +1104,12 @@ function drawEnemies(){
   for(let i=0;i<EMAX;i++){const s=es[i];if(!s)continue;if(ex[i]<VX0||ex[i]>VX1||ey[i]<VY0||ey[i]>VY1)continue;
     if(s===2){const p=Math.sin(time*9+eph[i]),ks=Math.min(1,Math.min(.05,frameDt)*6);esvx[i]+=(evx[i]-esvx[i])*ks;esvy[i]+=(evy[i]-esvy[i])*ks;const vx=esvx[i],vy=esvy[i],sp=Math.hypot(vx,vy);let mv=Math.atan2(vy,vx),st=1+Math.min(.22,sp/1400),x=ex[i],y=ey[i],fl=0;
       for(let w=0;w<WMAX;w++){const t=wt[w];if(t>=.45)continue;const r=wr[w]*(1-(1-t)*(1-t)*(1-t)),dx=x-wx[w],dy=y-wy[w],d=Math.hypot(dx,dy)+.01,g=1-Math.abs(d-r)/90;if(g<=0)continue;const f=g*(1-t/.45);fl=Math.max(fl,f);x+=dx/d*7*f;y+=dy/d*7*f;}
-      const fk=1-.22*fl;sprS(sprAb,x,y,ea[i],mv,(1.3+.1*p)*st*fk,(1.3-.08*p)/Math.sqrt(st)*fk);}
-    else if(et[i]<=1.45){const p=1-et[i]/1.45;ctx.globalAlpha=.35+.45*(.5+.5*Math.sin(p*26));const sc=.6+p*1.1+.15*Math.sin(p*20);spr(sprBud,ex[i],ey[i],eph[i]+p*2,sc,sc*(1-.15*Math.sin(p*20)));
-      if(p>.55){ctx.globalAlpha=(p-.55)*1.6;spr(sprAb,ex[i],ey[i],ea[i],p*1.3,p*1.3);}ctx.globalAlpha=1;}
+      if(epo[i]>0)epo[i]=Math.max(0,epo[i]-frameDt*6.5);const po=1+.45*epo[i]*epo[i];const fk=(1-.22*fl)*po;sprS(sprAb,x,y,ea[i],mv,(1.3+.1*p)*st*fk,(1.3-.08*p)/Math.sqrt(st)*fk);}
+    else{ // spawn warning: a ring that closes onto the spot exactly as the enemy lands (on the beat), smooth, no strobe
+      const L=Math.max(1.45,ett[i]||1.45),p=clamp(1-et[i]/L,0,1),e=p*p*(3-2*p),sk=(touch.used?2:1.3)*(.5+.5*(erk[i]||1)),r=(48-36*e)*(erk[i]||1);
+      world();ctx.globalAlpha=(.6+.4*Math.min(1,p*3))*(.45+.55*(erk[i]||1));ctx.beginPath();ctx.arc(ex[i],ey[i],r,0,TAU);ctx.lineWidth=5*sk;ctx.strokeStyle='rgba(4,10,34,.85)';ctx.stroke();ctx.lineWidth=2.4*sk;ctx.strokeStyle='#cfe2ff';ctx.stroke();
+      if(p>.35){const q=(p-.35)/.65;ctx.globalAlpha=.55*q;spr(sprBud,ex[i],ey[i],eph[i]+p*2,.6+q*.9,.6+q*.9);}
+      if(p>.7){ctx.globalAlpha=(p-.7)*3;spr(sprAb,ex[i],ey[i],ea[i],p*1.15,p*1.15);}ctx.globalAlpha=1;}
   }
 }
 function drawBoss(){
@@ -1633,7 +1641,7 @@ function render(){
 // ================= audio =================
 // ================= endless song: plays the game song ('Cellular Defense') forever by jumping between bars that sound alike =================
 // map = bar start times + seamless jump targets (built offline from the track); never runs into the ending, never repeats the same path
-const SONG={key:-5 /* Phagocyte (original score) is in E minor, 120 BPM; effects are written in A minor */,want:true,failed:false,buf:null,map:{"bars":[0.0,2.0,4.0,6.0,8.0,10.0,12.0,14.0,16.0,18.0,20.0,22.0,24.0,26.0,28.0,30.0,32.0,34.0,36.0,38.0,40.0,42.0,44.0,46.0,48.0,50.0,52.0,54.0,56.0,58.0,60.0,62.0,64.0,66.0,68.0,70.0,72.0,74.0,76.0,78.0,80.0,82.0,84.0,86.0,88.0,90.0,92.0,94.0,96.0],"jumps":{"15":[[40,0.85]],"23":[[32,0.9],[8,0.7]],"31":[[8,0.75]],"39":[[16,0.85],[8,0.8]],"47":[[8,0.95],[16,0.9],[32,0.85]]}},cur:0,t0:0,gap:0,hist:[],src:null,out:null,lp:null,started:false};
+const SONG={key:-5 /* Phagocyte (original score) is in E minor, 120 BPM; effects are written in A minor */,want:true,failed:false,buf:null,map:{"bars":[0.0,2.0,4.0,6.0,8.0,10.0,12.0,14.0,16.0,18.0,20.0,22.0,24.0,26.0,28.0,30.0,32.0,34.0,36.0,38.0,40.0,42.0,44.0,46.0,48.0,50.0,52.0,54.0,56.0,58.0,60.0,62.0,64.0,66.0,68.0,70.0,72.0,74.0,76.0,78.0,80.0,82.0,84.0,86.0,88.0,90.0,92.0,94.0,96.0],"jumps":{"23":[[32,0.6]],"47":[[8,0.95],[16,0.7]]}},cur:0,t0:0,gap:0,hist:[],src:null,out:null,lp:null,started:false};
 SONG.J={};for(const k in SONG.map.jumps)SONG.J[+k]=SONG.map.jumps[k];SONG.EXIT=Math.max(...Object.keys(SONG.J).map(Number).filter(i=>SONG.J[i].some(([j])=>j>=4)));
 function songFetch(url){return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();}).catch(()=>new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('GET',url);x.responseType='arraybuffer';x.onload=()=>x.response&&x.response.byteLength>1000?ok(x.response):no(new Error('empty file ('+x.status+')'));x.onerror=()=>no(new Error('file not found'));x.send();}));}
 function songDecode(c,b){return new Promise((ok,no)=>{try{const p=c.decodeAudioData(b,ok,e=>no(e||new Error('could not decode')));if(p&&p.then)p.then(ok,()=>{});}catch(e){no(e);}});}
@@ -1648,7 +1656,7 @@ function songDuck(depth,rel){if(!SONG.duck||!A.ctx)return;const g=SONG.duck.gain
 function songSrc(A,offset,when,fadeIn){const c=A.ctx,g=c.createGain(),s=c.createBufferSource();s.buffer=SONG.buf;s.connect(g);g.connect(SONG.out);
   if(fadeIn){const X=.03,cv=new Float32Array(16);for(let k=0;k<16;k++)cv[k]=Math.sin(k/15*Math.PI/2);g.gain.setValueAtTime(0,when);g.gain.setValueCurveAtTime(cv,when,X);}
   s.start(when,Math.max(0,offset));return{s,g};}
-function songNext(i){const J=SONG.J[i];if(J&&(i>=SONG.EXIT||(SONG.gap>=8&&Math.random()<Math.min(.5,.08+.03*(SONG.gap-8))))){
+function songNext(i){const J=SONG.J[i];if(J&&(i>=SONG.EXIT||(SONG.gap>=16&&Math.random()<.35))){
     const h=SONG.hist.slice(-48),h2=SONG.hist,c=J.filter(([j])=>j>=4).map(([j,sc])=>[j,Math.pow(sc,4)*(h.includes(j)?.01:1)/(1+h2.filter(v=>v===j).length)]) /* least-recently-heard wins */,tot=c.reduce((a,x)=>a+x[1],0);
     if(c.length){let r=Math.random()*tot;for(const[j,w]of c){r-=w;if(r<=0)return j;}return c[0][0];}}
   return i+1;}
@@ -1656,7 +1664,10 @@ function songTick(A){const c=A.ctx,B=SONG.map.bars,nb=B.length-1;
   if(!SONG.started){SONG.started=true;SONG.cur=0;SONG.t0=c.currentTime+.08;SONG.src=songSrc(A,B[0],SONG.t0,false);SONG.bars=[[SONG.t0,B[1]-B[0]]];}
   // gentle 'focus': muffled in menus, wide open in play
   {const f=state==='play'||state==='clearing'?20000:1500;if(f!==SONG.lpT){SONG.lpT=f;const q=SONG.lp.frequency,t=c.currentTime;q.cancelScheduledValues(t);q.setValueAtTime(q.value,t);q.setTargetAtTime(f,t,.25);}}
-  if(SONG.t0<c.currentTime-3||SONG.cur>=nb){try{SONG.src.s.stop();}catch(e){}SONG.cur=8;SONG.t0=c.currentTime+.05;SONG.src=songSrc(A,B[8],SONG.t0,true);} /* recover after a long stall */
+  if(SONG.cur>=nb){SONG.cur=8;}
+  if(SONG.t0+(B[SONG.cur+1]-B[SONG.cur])<c.currentTime-.05){ /* fell behind (iOS audio interruption, a long hitch): pick up where the song should be, never restart it */
+    try{SONG.src.s.stop();}catch(e){}let i=SONG.cur,t=SONG.t0;while(t+(B[i+1]-B[i])<=c.currentTime+.02){t+=B[i+1]-B[i];i=i+1>=nb-1?8:i+1;}
+    const off=Math.max(0,c.currentTime+.05-t);SONG.cur=i;SONG.t0=t;SONG.src=songSrc(A,B[i]+off,c.currentTime+.05,true);(SONG.bars||(SONG.bars=[])).push([t,B[i+1]-B[i]]);if(SONG.bars.length>8)SONG.bars.shift();}
   while(SONG.t0+(B[SONG.cur+1]-B[SONG.cur])<c.currentTime+.5){
     const i=SONG.cur,tb=SONG.t0+(B[i+1]-B[i]);let j=songNext(i);if(j>=nb)j=8;if(tb<c.currentTime+.03&&i+1<nb)j=i+1; /* too late to crossfade cleanly: keep playing */SONG.hist.push(i);if(SONG.hist.length>96)SONG.hist.shift();
     if(j!==i+1){const X=.03,o=SONG.src,cv=new Float32Array(16);for(let k=0;k<16;k++)cv[k]=Math.cos(k/15*Math.PI/2);
