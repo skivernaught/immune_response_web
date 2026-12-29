@@ -1619,7 +1619,11 @@ function titleLens(x,y,w,h,sub){
   ctx.restore()
 }
 /* Landscape menu. All motion is visual and independent of the game clock. */
-function selectMode(id){lastMode=menuIdx=id;A.ui(1)}
+function selectMode(id){
+ if(state!=='title')return;
+ if(menuIdx===id){confirm();return}
+ lastMode=menuIdx=id;A.ui(1);
+}
 function drawHome(){
  if(menuIdx===0||menuIdx===1||menuIdx===4)lastMode=menuIdx;
  const pad=Math.max(18,safe.l,safe.r),span=Math.min(cw-2*pad,732),gap=clamp(span*.055,20,44),w=(span-gap)/2;
@@ -1649,14 +1653,18 @@ function drawHome(){
   hits.push({x:x-width/2,y:y-hh/2,w:width,h:hh,fn:()=>selectMode(id)});
   if(sel)menuLight(x,y,width*.64,h*1.24,-.45);
   glass(x,y,width,h,h*.48,sel);
-  const tx=x;
-  gtFit(label,tx,y-7,width-12,main?22:small?14:17,white,0,800);
-  gtFit(sub,tx,y+11,width-(main?80:16),small?10.5:12,sel?'#ffe9fa':'#b6ddd6',0,600)
+  const shift=sel?(main?12:8):0,tx=x+shift;
+  if(sel){
+   const ax=x-width*(main?.265:.37),r=main?8:5;
+   ctx.beginPath();ctx.moveTo(ax-r*.7,y-r);ctx.lineTo(ax+r,y);ctx.lineTo(ax-r*.7,y+r);ctx.closePath();ctx.fillStyle=white;ctx.fill()
+  }
+  gtFit(label,tx,y-7,width-(sel?main?68:32:12),main?22:small?14:17,white,0,800);
+  gtFit(sub,tx,y+11,width-(main?80:sel?32:16),small?10.5:12,sel?'#ffe9fa':'#b6ddd6',0,600)
  }
  action(1,lx,mainY,bw,66*f,'Endless',best?'Best  '+fmt(best):'Survive the swarm');
- action(4,lx-half/2-5,otherY,half,62*f,'Pulse',PM.best?'Best  '+fmt(PM.best):'Race the clock');
+ action(4,lx-half/2-5,otherY,half,62*f,'Pulse',PM.best?'Best  '+fmt(PM.best):'60 seconds');
  const medalsWon=save.med.reduce((a,b)=>a+b,0);
- action(0,lx+half/2+5,otherY,half,62*f,'Campaign',medalsWon?medalsWon+' / 45 medals':'15 cells');
+ action(0,lx+half/2+5,otherY,half,62*f,'Campaign',medalsWon?medalsWon+' / 45 medals':'15 stages');
  const left=rx-w/2,pt=top+9*f,ph=base-pt,inner=w-(small?26:40),x=rx-inner/2;
  const selected=menuIdx===2&&lensMax()===1,mode=MODES[menuIdx]||MODES[1];
  const shade=ctx.createLinearGradient(0,pt,0,base);shade.addColorStop(0,'rgba(7,22,26,.74)');shade.addColorStop(1,'rgba(5,15,18,.86)');
@@ -1665,15 +1673,15 @@ function drawHome(){
  gtFit(mode.t,x,head,inner-24,small?14:16,mode.c,0,900,'left');
  line(x,head+15*f,x+inner,head+15*f,'#bdf9f130',1);
  line(x,head+15*f,x+37,head+15*f,mode.c,2);
- const lines=menuIdx===4?['Drag to steer. Lead the swarm to','a vent, then cross it to score.','Each hit costs 6 seconds and','halves your multiplier.']:
- menuIdx===0?['Choose a stage on the organ map.','Check its objective before you start.','Earn medals and spend energy on','upgrades in the lab.']:
- menuIdx===2?[selected?'Reach tier 3 to unlock a lens.':'Use the arrows to switch lenses.']:
- menuIdx===3?['Compare your best runs.']:
- ['Drag to steer the orange cell.','Draw the swarm close, then cross','a vent to clear nearby enemies.','One hit ends the run.'];
- const fs=small?11.5:14,playH=Math.max(44,47*f),playY=base-13*f-playH/2;
- const rowH=21*f,rowY=playY-playH/2-24*f-2*rowH;
- const stepY=Math.min(18*f,(rowY-head-58*f)/Math.max(1,lines.length-1));
- for(let i=0;i<lines.length;i++)gtFit(lines[i],x,head+35*f+i*stepY,inner,fs,'#e7f4ef',0,600,'left');
+ const body=menuIdx===4?'You have 60 seconds to score. Each hit takes 6 seconds off the clock and cuts your multiplier in half.':
+ menuIdx===0?'Each stage has its own objective. Earn medals by beating the targets and spend energy on upgrades in the lab.':
+ menuIdx===2?(selected?'Reach tier 3 to unlock a lens.':'Use the arrows to switch lenses.'):
+ menuIdx===3?'Your best runs on this device.':
+ 'Let the swarm follow you, then swim through a vent. The closer the swarm is, the more you catch in the blast. One hit ends your run.';
+ const fs=small?12:14.5,lines=wrapLines(body,inner,'600 '+fs+'px '+FONT);
+ const rowH=28*f,rowY=base-23*f-2*rowH;
+ const stepY=Math.min(21*f,(rowY-head-64*f)/Math.max(1,lines.length-1));
+ for(let i=0;i<lines.length;i++)gtFit(lines[i],x,head+39*f+i*stepY,inner,fs,'#e7f4ef',0,600,'left');
  function row(i,k,v,hi){
   const yy=rowY+i*rowH;
   line(x,yy-rowH*.5,x+inner,yy-rowH*.5,'#c0e6e522',1);
@@ -1687,12 +1695,6 @@ function drawHome(){
  else if(menuIdx===4){row(0,'Personal best',PM.best?fmt(PM.best):'—',PM.best>0);row(1,'Deepest tissue',PM.best?ORGANS[Math.min(4,PM.bestArea)].n:'—');row(2,'Time limit','60 s')}
  else if(menuIdx===2){row(0,'Current lens',LENS[save.lens].n);row(1,'Unlocked',lensMax()+' / '+LENS.length);row(2,'Campaign tier',save.tier)}
  else if(board.length)board.slice(0,3).forEach((r,i)=>row(i,'#'+(i+1)+'   '+fmtT(r.t||0),fmt(r.s),i===0));else row(0,'Top score','—');
- const launch=menuIdx,caption=['Open map','Play Endless','Change lens','Leaderboard','Play Pulse'][launch];
- hits.push({x,y:playY-playH/2,w:inner,h:playH,fn:()=>{if(state==='title'&&menuIdx===launch)confirm()}});
- const fill=ctx.createLinearGradient(x,playY-playH/2,x,playY+playH/2);
- fill.addColorStop(0,'#a4f8e2');fill.addColorStop(1,'#55c8b8');
- rr(x,playY-playH/2,inner,playH,playH/2);ctx.fillStyle=fill;ctx.fill();stroke('#cafff2',1);
- gtFit(caption,rx,playY,inner-22,small?15:17,'#062522',0,900);
  const fw=Math.min(w,bw),fx=lx-fw/2;
  hits.push({x:fx,y:bottom-22,w:fw,h:44,fn:()=>cycleLens(1)});
  hits.push({x:fx,y:bottom-22,w:fw*.3,h:44,fn:()=>cycleLens(-1)});
@@ -1728,10 +1730,10 @@ function drawOverlay_(){
     focusDim(.42);menuLight(lx,top+40*u,bw*.84,Math.min(ch*.42,158),0);ctx.globalAlpha=.4;gt2('v'+VERSION,cw-safe.r-14,safe.t+14,11,'#cfe8e2',0,700,'right');ctx.globalAlpha=1;logo(lx,top+40*u,Math.min(86*u,bw/5.18),'#ff2fd0');
     let yb=top+40*u+86*u*.62+bh/2+12;const st=STRAINS[save.strain];
     button('Endless',lx,yb,bw,bh,menuIdx===1,()=>selectMode(1),best?'Best '+fmt(best):'Survive the swarm');yb+=gap;
-    {const hw=(bw-10)/2,md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-hw/2-5,yb,hw,bh,menuIdx===4,()=>selectMode(4),PM.best?'Best '+fmt(PM.best):'Race the clock');button('Campaign',lx+hw/2+5,yb,hw,bh,menuIdx===0,()=>selectMode(0),md?md+' of 45 medals':'15 cells');}yb+=gap;
+    {const hw=(bw-10)/2,md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-hw/2-5,yb,hw,bh,menuIdx===4,()=>selectMode(4),PM.best?'Best '+fmt(PM.best):'60 seconds');button('Campaign',lx+hw/2+5,yb,hw,bh,menuIdx===0,()=>selectMode(0),md?md+' of 45 medals':'15 stages');}yb+=gap;
     titleLens(lx,yb,bw,bh,'Microscope filter');yb+=gap;
      button('Leaderboard',lx,yb,Math.min(bw,190),Math.max(40,bh*.8),menuIdx===3,()=>{menuIdx=3;state='board';});
-    const rx=SRX,cwid=Math.min(colW-30,302);modeCard(rx,top+30*u,cwid,u);button('Play',rx,ch-safe.b-77,130,44,true,()=>confirm());
+    const rx=SRX,cwid=Math.min(colW-30,302);modeCard(rx,top+30*u,cwid,u);
     {const sy=Math.min(ch-safe.b-24,yb),bx=rx;button(A.muted?'Sound: Off':'Sound: On',bx,sy,Math.min(bw,154),44,false,()=>toggleMute());}
   }
   else if(state==='title'){const u=port?clamp(Math.min(cw/560,(ch-120)/860),.36,1.35):clamp(view.s,.36,1.2);
@@ -1741,7 +1743,7 @@ function drawOverlay_(){
     gt2('KEEP THE CELL BREATHING',cx,cy-236*u,port?Math.min(17*u,(cw-28)/30):17*u,'#9ff5e6',0,700);
     const lx=port?cx:cx-250*u;
     button('Endless',lx,cy-160*u,380*u,74*u,menuIdx===1,()=>selectMode(1),best?'Best '+fmt(best):'Survive the swarm');
-    {const md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-97*u,cy-76*u,186*u,74*u,menuIdx===4,()=>selectMode(4),PM.best?'Best '+fmt(PM.best):'Race the clock');button('Campaign',lx+97*u,cy-76*u,186*u,74*u,menuIdx===0,()=>selectMode(0),md?md+' of 45 medals':'15 cells');}
+    {const md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-97*u,cy-76*u,186*u,74*u,menuIdx===4,()=>selectMode(4),PM.best?'Best '+fmt(PM.best):'60 seconds');button('Campaign',lx+97*u,cy-76*u,186*u,74*u,menuIdx===0,()=>selectMode(0),md?md+' of 45 medals':'15 stages');}
     titleLens(lx,cy+8*u,380*u,74*u,lensMax()>1?lensMax()+' lenses unlocked':'Tier up to unlock more lenses');
      button('Leaderboard',lx,cy+84*u,240*u,54*u,menuIdx===3,()=>{menuIdx=3;state='board';});
     if(!port)drawBoard(cx+260*u,cy-110*u,19*u);const py=port?-110:60;
