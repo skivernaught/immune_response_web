@@ -257,7 +257,7 @@ try{const s=JSON.parse(localStorage.getItem(SV)||localStorage.getItem(previousSV
   save.tier=clamp(s.tier|0||1,1,99);save.lens=Math.max(0,s.lens|0);if(Array.isArray(s.ms))save.ms=s.ms.filter(m=>m&&typeof m.k==='string'&&typeof m.n==='number').slice(0,3).map(m=>({k:m.k,n:m.n,d:m.d?1:0}));save.strain=clamp(s.strain|0,0,3);}}catch(e){}
 const persist=()=>{try{store(SV,JSON.stringify(save))}catch(e){}};
 /* TESTING ONLY: unlocks every stage, strain and lens without touching save data. Set to false before release. */
-const DEV_UNLOCK_ALL=true;
+const DEV_UNLOCK_ALL=false;
 const strainOk=i=>DEV_UNLOCK_ALL||i===0||(i===1&&save.unl>=10)||(i===2&&save.unl>=20)||(i===3&&save.med.every(Boolean));
 if(!strainOk(save.strain))save.strain=0;
 // Touch: swim toward the finger (finger point re-projected into the world every tick)
