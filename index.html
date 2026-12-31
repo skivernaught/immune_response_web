@@ -201,12 +201,12 @@ const triageGoals=[
 const silverTask=[6,10,8,265,12, 6,8,10,770,12, 6,8,12,560,12, 6,11,8,560,11, 6,14,12,900,13];
 const goldSpare=[4,5,7,10,6, 3,5,5,5,5, 2,4,3,4,2, 1,2,2,1,1, 1,1,1,3,1];
 /* Swarm pressure per stage. Each organ starts just above the previous boss and ramps (was a +10 jump at each organ). */
-const pressure=[0,6,9,12,12, 18,21,24,20,28, 31,34,37,40,44, 48,51,54,30,58, 62,65,68,68,74];
+const pressure=[0,6,9,12,12, 18,21,24,20,28, 31,35,39,42,48, 50,54,58,30,64, 66,70,74,72,80];
 CELLS.forEach((c,i)=>{[c.min,c.target]=triageGoals[i];c.silver=silverTask[i];c.spare=goldSpare[i]});
 /* Medals. Clear, chain and boss stages end when the job and score are done; finish time sets the medal.
    Hold stages are survival by design; particles cleared set the medal. Seconds or particles per stage. */
-const medalGold=[10,9,9,460,16, 10,17,12,1270,27, 12,13,18,960,21, 9,15,15,960,23, 11,16,16,1305,9];
-const medalSilver=[14,13,13,360,22, 14,23,17,995,37, 16,18,25,720,28, 13,20,20,750,31, 15,22,22,1020,13];
+const medalGold=[12,11,13,390,20, 12,17,16,1105,21, 22,22,22,815,35, 25,25,25,815,38, 28,28,28,1275,42];
+const medalSilver=[17,15,18,290,28, 17,24,23,820,30, 32,32,32,575,50, 36,36,36,600,55, 40,40,40,945,60];
 /* Task size per stage (buildup HP, chain count, clot HP), set so stages run about 22-40 s (normal) and 35-60 s (boss) for an average player. */
 const taskScale=[3.08,1.86,2.42,1,2.11, 3.68,3.94,2.72,1,2.8, 4.21,3.42,3.17,1,2.94, 5.45,3.1,3.48,1,3.24, 5.44,2.47,3.45,1,3.53];
 CELLS.forEach((c,i)=>{const k=taskScale[i];if(c.g==='clear')c.hp=(c.hp||1)*k;else if(c.g==='chain')c.c=Math.max(1,Math.round(c.c*k));else if(c.g==='boss')c.bhp=k;});
@@ -1160,7 +1160,7 @@ function startStage(i){
   PM.on=false;daily.on=false;
   mode='campaign';cs=i;const o=Math.floor(i/5),sub=i%5,isBoss=CELLS[i].g==='boss';arenaSize(areaFactors[o]);makeArena(i);setOrgan(o);
   const C=CELLS[i];
-  dp={iv:(o===3?.80:1)*(isBoss?1.7:1)*(C.iv||1),sz:(o===3?1.3:1)*(isBoss?.7:1)*(C.sz||1),sp:o===3?1.02:1};
+  dp={iv:(o===3?.80:1)*(isBoss?1.7:1)*(C.iv||1),sz:(o===3?1.3:1)*(isBoss?.7:1)*(C.sz||1),sp:1+.04*o};
   resetWorld();T=pressure[i];
   run.integ=100;run.max=run.time=C.min;run.nextPair=0;run.pairs=0;run.frames=0;run.work=null;run.scored=null;run.award=0;run.hpScale=(1+o*.18+sub*.03)*(C.hp||1);run.prog=0;run.cd=0;run.di=null;run.pt=-9;run.intro=(state==='fail'||state==='chart')?0:2.6;
   if(isBoss){boss.on=true;boss.x=W-170;boss.y=170;if(tissue.id===cs){
@@ -1971,7 +1971,8 @@ function drawGoal(cx,y,sc){const C=CELLS[cs],o=Math.floor(cs/5),isB=C.g==='boss'
       if(fresh){ctx.globalAlpha=1-fl;ctx.lineWidth=2;ctx.strokeStyle=col;rr(sx-3*fl*4,my-mh/2-3*fl*4,sw+6*fl*4,mh+6*fl*4,mh);ctx.stroke();ctx.globalAlpha=1;}}}
   else{const f=clamp(run.di/100,0,1);if(f>0){rr(x,my-mh/2,Math.max(mh,w*f),mh,mh/2);ctx.fillStyle=col;ctx.fill();}}
   if(C.g==='hold'){const t=run.time;gt2(t?fmtT(Math.ceil(t)):'TIME OK',x+w+14*sc,y+1,(t?17:11)*sc,t?'#f3e6d4':'#aeefb0',0,800,'left');}
-  else{const e=run.frames*DT;gt2(fmtT(Math.floor(e)),x+w+14*sc,y+1,17*sc,e<=C.goldAt?'#ffd23a':e<=C.silverAt?'#dfe6e8':'#d79a62',0,800,'left');}
+  else{const e=run.frames*DT,g=e<=C.goldAt,sv=!g&&e<=C.silverAt,col=g?'#ffd23a':sv?'#dfe6e8':'#d79a62';
+    gt2(g||sv?(g?'GOLD ':'SILVER ')+fmtT(Math.ceil((g?C.goldAt:C.silverAt)-e)):fmtT(Math.floor(e)),x+w+14*sc,y+1,(g||sv?14:17)*sc,col,0,800,'left');}
 }
 function triageScore(x,y,fs){
   const width=Math.max(80,cw*.32-x-18);
