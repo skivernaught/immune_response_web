@@ -2896,10 +2896,18 @@ const A={ctx:null,vol:.7,muted:false,mv:.85,sv:.5,inten:.06,step:0,next:0,lastCh
       d.connect(lp);lp.connect(fb);fb.connect(d);const wet=c.createGain();wet.gain.value=.42;lp.connect(wet);wet.connect(this.master);this.delay=d;
       const len=c.sampleRate,b=c.createBuffer(1,len,c.sampleRate),dd=b.getChannelData(0);for(let i=0;i<len;i++)dd[i]=Math.random()*2-1;this.noise=b;
       try{const sb=c.createBuffer(1,1,22050),src=c.createBufferSource();src.buffer=sb;src.connect(c.destination);src.start(0);}catch(e){}
-      this.next=c.currentTime+.1;if(SONG.want)songLoad(this);setInterval(()=>this.sched(),25);
+      this.next=c.currentTime+.1;if(SONG.want)songLoad(this);clearInterval(this.iv);this.iv=setInterval(()=>this.sched(),25);this.lastT=null;this.stale=0;this.needReset=false;
       if(c.state==='suspended')c.resume().catch(()=>{});
     }catch(e){this.ctx=null;}
   },
+  /* iOS can leave Web Audio 'interrupted', or 'running' with a frozen clock, after the app is backgrounded.
+     Every tap checks health; anything that a resume can't fix gets a fresh audio engine. */
+  rebuild(){const old=this.ctx;this.ctx=null;try{old&&old.close&&old.close().catch(()=>{})}catch(e){}SONG.started=false;this.init();},
+  wake(){if(!this.ctx){this.init();return;}const c=this.ctx,st=c.state;
+    if(this.needReset||st==='closed'){this.rebuild();return;}
+    if(st!=='running'){c.resume().catch(()=>{});setTimeout(()=>{if(this.ctx===c&&c.state!=='running'&&!document.hidden)this.rebuild();},350);}},
+  watch(){const c=this.ctx;if(!c||document.hidden||c.state!=='running'){this.lastT=null;this.stale=0;return;}
+    const t=c.currentTime;if(this.lastT!==null&&t-this.lastT<.2){if(++this.stale>=2)this.needReset=true;}else this.stale=0;this.lastT=t;},
   ok(){return this.ctx&&this.ctx.state==='running';},
   // voice budget: creating Web Audio nodes is main-thread work, so chains get a capped number of voices per 100 ms
   allow(n){const t=performance.now();if(t-(this.vt||0)>100){this.vt=t;this.vc=0;}const max=touch.used?16:34;if((this.vc||0)+n>max)return false;this.vc=(this.vc||0)+n;return true;},
@@ -3096,10 +3104,10 @@ const GKit={ok:false,ids:{endless:'cytostorm.endless',medals:'cytostorm.medals',
 function maybeAskReview(){const r=NP('InAppReview');if(!r||!r.requestReview)return;const now=Date.now();if(OPT.runs<5||now-OPT.rv<120*864e5)return;OPT.rv=now;saveOpt();
   setTimeout(()=>{if(state==='over'||state==='clear'){try{const p=r.requestReview();if(p&&p.catch)p.catch(()=>{});}catch(e){}}},1400);}
 function runEnded(){OPT.runs++;saveOpt();}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play'&&alive)paused=true;keys.clear();touch.on=false;try{A.ctx&&A.ctx.suspend()}catch(e){}}else{try{A.ctx&&A.ctx.resume().catch(()=>{})}catch(e){}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play'&&alive)paused=true;keys.clear();touch.on=false;try{A.ctx&&A.ctx.suspend()}catch(e){}}else{try{if(A.ctx){const ac=A.ctx;ac.resume().catch(()=>{});setTimeout(()=>{if(A.ctx===ac&&ac.state!=='running')A.needReset=true;},500);}}catch(e){}A.lastT=null;A.stale=0;}});
 addEventListener('pagehide',()=>{if(state==='play'&&alive)paused=true;persist();});
-addEventListener('pointerdown',()=>{if(A.ctx&&A.ctx.state!=='running')A.init();},{capture:true,passive:true});
-document.addEventListener('touchstart',()=>A.init(),{passive:true});
+addEventListener('pointerdown',()=>A.wake(),{capture:true,passive:true});setInterval(()=>A.watch(),1000);
+document.addEventListener('touchstart',()=>A.wake(),{passive:true});
 
 // ================= main loop =================
 let last=performance.now(),acc=0,frameDt=1/60;
