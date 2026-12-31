@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Cytostorm">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%238f8c84%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2213%22 fill=%22%23ff7a1a%22 stroke=%22%2315130f%22 stroke-width=%225%22/%3E%3C/svg%3E">
 <title>Cytostorm</title>
-<meta name="claude:search" content="Cytostorm is a microscopic arcade game where you keep a living cell alive. The cell is overloading with excess particles: steer them into temporary vents in the membrane to release the pressure, set off chain clear-outs, and collect energy droplets to build your multiplier before the cell overheats. Includes Triage, a five-organ campaign with clots to dissolve, upgrades and unlockable shapes, plus an endless mode with a local top-10 leaderboard.">
+<meta name="claude:search" content="Cytostorm is a microscopic arcade game where you keep a living cell alive. The cell is overloading with excess particles: steer them into temporary vents in the membrane to release the pressure, set off chain clear-outs, and collect energy droplets to build your multiplier before the cell overheats. Includes Triage, a five-organ campaign with clots to dissolve and unlockable strains and lenses, plus an endless mode with a local top-10 leaderboard.">
 <style>
 html,body{margin:0;height:100%;background:#0b0b0a;overflow:hidden;color-scheme:dark;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:none;-webkit-text-size-adjust:100%}
 #joy .back{opacity:.35!important;background:rgba(232,251,255,.25)!important;box-shadow:inset 0 0 0 2px #e8fbff}#joy .front{opacity:.42!important;background:#e8fbff!important}
@@ -302,15 +302,15 @@ const R2={chain:0,graze:0,fatp:0,prism:0,burst:0};
 const MDEF={
   chain:{t:n=>'Chain '+n+' vents in one reaction',b:2,s:1,m:8,v:()=>R2.chain},
   /* skim (graze) mission removed 2026-12-31: grazes only count with 4+ enemies close at once, so a single near miss never registered */
-  fever:{t:n=>'Grab '+n+' energy orbs while FLOW is on',b:15,s:15,m:300,v:()=>R2.fatp},
-  kills:{t:n=>'Destroy '+n+' particles in one run',b:100,s:100,m:3000,v:()=>kills},
+  fever:{t:n=>'Grab '+n+' energy orbs while FLOW is on',b:15,s:15,m:120,v:()=>R2.fatp},
+  kills:{t:n=>'Destroy '+n+' particles in one run',b:100,s:100,m:1500,v:()=>kills},
   mult:{t:n=>'Reach a x'+n+' multiplier',b:40,s:40,m:2000,v:()=>mult},
-  prism:{t:n=>'Pop '+n+' rainbow vent'+(n>1?'s':'')+' in one run',b:1,s:1,m:5,v:()=>R2.prism},
+  prism:{t:n=>'Pop '+n+' rainbow vent'+(n>1?'s':'')+' in one run',b:1,s:1,m:2,v:()=>R2.prism},
   burst:{t:n=>'Destroy '+n+' particles with one vent',b:20,s:10,m:150,v:()=>R2.burst},
   score:{t:n=>'Score '+fmt(n)+' in one run',b:20000,s:30000,m:5e6,v:()=>score}
 };
 function genMission(tier,taken){const ks=Object.keys(MDEF).filter(k=>!taken.includes(k));const k=ks[R()*ks.length|0],d=MDEF[k];return{k,n:Math.min(d.m,d.b+d.s*(tier-1+(R()<.4?1:0))),d:0};}
-function fillMissions(){save.ms=save.ms.filter(m=>MDEF[m.k]);while(save.ms.length<3)save.ms.push(genMission(save.tier,save.ms.map(m=>m.k)));}
+function fillMissions(){save.ms=save.ms.filter(m=>MDEF[m.k]);for(const m of save.ms)m.n=Math.min(m.n,MDEF[m.k].m); /* caps 2026-12-31: older saves can't keep an impossible mission */while(save.ms.length<3)save.ms.push(genMission(save.tier,save.ms.map(m=>m.k)));}
 fillMissions();
 /* Microscope lenses. bg = applied over backdrop + tissue (cells, enemies and vents stay untouched); post = whole world after the player (Negative). Screen-space fills, a few per frame. */
 const LENS=[{n:'Clear'},{n:'Phase'},{n:'H&E'},{n:'Gram'},{n:'Darkfield'},{n:'Glow'},{n:'Polarized'},{n:'Electron'},{n:'Hooke'},{n:'Negative',post:1}];
@@ -1389,6 +1389,7 @@ function stageClear(){
   if(CELLS[cs].g==='hold'&&run.time>0)return;
   run.finish=run.frames;
 
+  checkMissions(); /* count the winning explosion before the automatic sweep, which adds nothing */
   // Freeze the award before the automatic end-of-stage sweep.
   run.award=grade(CELLS[cs],run.work,kills,run.scored);
   state='clearing';clearT=1.3;A.fanfare();HX.play('clear');
@@ -1399,10 +1400,11 @@ function stageClear(){
 function finishClear(){
   qs.fill(0);for(const o of TXT)o.t=0;
   lastMedal=run.award;
-  run.unlock=cs===9&&!save.med[9]?1:cs===19&&!save.med[19]?2:0;
+  const hadStrain=STRAINS.map((_,i)=>strainOk(i));
   run.lastMissing=!save.med[cs]&&save.med.filter(Boolean).length===24;
   save.med[cs]=Math.max(save.med[cs],lastMedal);save.unl=Math.max(save.unl,cs+1);
   persist();
+  run.unlocks=STRAIN_ORDER.filter(i=>!hadStrain[i]&&strainOk(i));
   runEnded();GKit.submit('medals',save.med.reduce((a,b)=>a+b,0));
   if(cs===0)GKit.ach('ir.firstcell');if(cs%5===4)GKit.ach(['ir.sinus','ir.lungs','ir.blood','ir.liver','ir.heart'][cs/5|0]);if(save.med.every(Boolean))GKit.ach('ir.saved');if(save.med.every(v=>v===3))GKit.ach('ir.allmedals');if(lastMedal===3)maybeAskReview();
   state='clear';overT=0;clearIdx=0;cv.classList.remove('play');
@@ -2383,7 +2385,7 @@ const MODES={
   0:{t:'TRIAGE',c:'#ff7ae0',d:['Five failing organs. Twenty-five cells.','Purge the infection, dissolve the clots,','bring Patient 0417 back from the edge.']},
   1:{t:'ENDLESS',c:'#7ff6e2',d:['Draw the swarm. Swim through a vent','to trigger a chain reaction.','Survive as long as you can.']},
   4:{t:'PULSE',c:'#ffd23a',d:['Sixty seconds of pure chain-popping.','No instant death. Hits shave the clock.','Combo stops the clock.']},
-  2:{t:'MICROSCOPE LENS',c:'#c9b8ff',d:['Swap the lab stain on the slide.','Climb tiers to unlock new optics.']},
+  2:{t:'MICROSCOPE LENS',c:'#c9b8ff',d:['Swap the lab stain on the slide.','Finish Triage missions to unlock new optics.']},
   5:{t:'STRAINS',c:'#ffb36b',d:['Nine cell strains, each with its own look and swim.','Earn them in Triage.']},
   3:{t:'LEADERBOARD',c:'#9ff5e6',d:['Your heaviest runs on this device','and live Game Center scores.']}};
 function modeCard(cx,top,w,u){const m=MODES[menuIdx]||MODES[0],x=cx-w/2;let y=top;
@@ -2395,7 +2397,7 @@ function modeCard(cx,top,w,u){const m=MODES[menuIdx]||MODES[0],x=cx-w/2;let y=to
   ctx.font=`600 13.5px ${FONT}`;const wmax=Math.max(...m.d.map(l=>ctx.measureText(l).width)),fs=13.5*Math.min(1,(w-6)/wmax);
   for(const ln of m.d){gt2(ln,x+2,y,fs,'#e6f3f0',0,600,'left');y+=18;}y+=10;
   const row=(k,v,hi)=>{gt2(k,x+2,y,12,'#b9d8d2',0,700,'left');gt2(v,x+w-2,y,13.5,hi?'#ffd23a':'#effffb',0,800,'right');ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(x+2,y+11,w-4,1);y+=24;};
-  if(menuIdx===0){const md=save.med.reduce((a,b)=>a+b,0);row('Medals',md+' / 75',md>=75);row('Cells cleared',save.med.filter(Boolean).length+' / 25');row('Strain',STRAINS[save.strain].n);}
+  if(menuIdx===0){const md=save.med.reduce((a,b)=>a+b,0);row('Stars',md+' / 75',md>=75);row('Cells cleared',save.med.filter(Boolean).length+' / 25');row('Strain',STRAINS[save.strain].n);}
   else if(menuIdx===1){const bd=board||[],lt=Math.max(0,...bd.map(r=>r.t||0)),tm=Math.max(0,...bd.map(r=>r.m||0));row('Personal best',best?fmt(best):'\u2014',!!best);row('Longest run',lt?Math.floor(lt/60)+':'+String(lt%60).padStart(2,'0'):'\u2014');row('Top multiplier',tm?'x'+tm:'\u2014');}
   else if(menuIdx===4){row('Personal best',PM.best?fmt(PM.best):'\u2014',!!PM.best);row('Deepest tissue',PM.best?ORGANS[Math.min(4,PM.bestArea)].n:'\u2014');row('Starting clock','60 s');}
   else if(menuIdx===2){row('Current lens',LENS[save.lens].n);row('Unlocked',lensMax()+' / '+LENS.length);}
@@ -2492,7 +2494,7 @@ function drawHome(){
  action(1,lx,mainY,bw,66*f,'Endless',best?'Best  '+fmt(best):'Survive the swarm');
  action(4,lx-half/2-5,otherY,half,62*f,'Pulse',PM.best?'Best  '+fmt(PM.best):'60 seconds');
  const medalsWon=save.med.reduce((a,b)=>a+b,0);
- action(0,lx+half/2+5,otherY,half,62*f,'Triage',medalsWon?medalsWon+' / 75 medals':'25 stages');
+ action(0,lx+half/2+5,otherY,half,62*f,'Triage',medalsWon?medalsWon+' / 75 stars':'25 stages');
  const left=rx-w/2,pt=top+9*f,ph=base-pt,inner=w-(small?26:40),x=rx-inner/2;
  const selected=menuIdx===2&&lensMax()===1,mode=MODES[menuIdx]||MODES[1];
  const shade=ctx.createLinearGradient(0,pt,0,base);shade.addColorStop(0,'rgba(7,22,26,.74)');shade.addColorStop(1,'rgba(5,15,18,.86)');
@@ -2520,7 +2522,7 @@ function drawHome(){
  if(menuIdx===1){
   const longest=Math.max(0,...board.map(r=>r.t||0)),multi=Math.max(0,...board.map(r=>r.m||0));
   row(0,'Personal best',best?fmt(best):'—',best>0);row(1,'Longest run',longest?fmtT(longest):'—');row(2,'Top multiplier',multi?'×'+fmt(multi):'—');
- }else if(menuIdx===0){row(0,'Medals',medalsWon+' / 75');row(1,'Cells cleared',save.med.filter(Boolean).length+' / 25');row(2,'Strain',STRAINS[save.strain].n)}
+ }else if(menuIdx===0){row(0,'Stars',medalsWon+' / 75');row(1,'Cells cleared',save.med.filter(Boolean).length+' / 25');row(2,'Strain',STRAINS[save.strain].n)}
  else if(menuIdx===4){row(0,'Personal best',PM.best?fmt(PM.best):'—',PM.best>0);row(1,'Deepest tissue',PM.best?ORGANS[Math.min(4,PM.bestArea)].n:'—');row(2,'Starting clock','60 s')}
  else if(menuIdx===5){row(0,'Current strain',STRAINS[save.strain].n);row(1,'Unlocked',STRAINS.filter((_,i)=>strainOk(i)).length+' / '+STRAINS.length);{const nx=nextUnlock(STRAINS,strainOk,strainNeed,STRAIN_ORDER);row(2,nx?'Next: '+nx.name:'Triage stars',nx?nx.left+' '+nx.unit+(nx.left===1?'':'s')+' to go':medalsWon+' / 75',!!nx)}}
  else if(menuIdx===2){row(0,'Current lens',LENS[save.lens].n);row(1,'Unlocked',lensMax()+' / '+LENS.length);{const nx=nextUnlock(LENS,k=>k<lensMax(),lensNeed,LENS.map((_,k)=>k));row(2,nx?'Next: '+nx.name:'Missions done',nx?nx.left+' mission'+(nx.left===1?'':'s')+' to go':String(missionsDone()),!!nx)}}
@@ -2560,7 +2562,7 @@ function drawOverlay_(){
     focusDim(.42);menuLight(lx,top+40*u,bw*.84,Math.min(ch*.42,158),0);ctx.globalAlpha=.4;gt2('v'+VERSION,cw-safe.r-14,safe.t+14,11,'#cfe8e2',0,700,'right');ctx.globalAlpha=1;logo(lx,top+40*u,Math.min(86*u,bw/5.18),'#ff2fd0');
     let yb=top+40*u+86*u*.62+bh/2+12;const st=STRAINS[save.strain];
     button('Endless',lx,yb,bw,bh,menuIdx===1,()=>selectMode(1),best?'Best '+fmt(best):'Survive the swarm');yb+=gap;
-    {const hw=(bw-10)/2,md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-hw/2-5,yb,hw,bh,menuIdx===4,()=>selectMode(4),PM.best?'Best '+fmt(PM.best):'60 seconds');button('Triage',lx+hw/2+5,yb,hw,bh,menuIdx===0,()=>selectMode(0),md?md+' of 75 medals':'25 stages');}yb+=gap;
+    {const hw=(bw-10)/2,md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-hw/2-5,yb,hw,bh,menuIdx===4,()=>selectMode(4),PM.best?'Best '+fmt(PM.best):'60 seconds');button('Triage',lx+hw/2+5,yb,hw,bh,menuIdx===0,()=>selectMode(0),md?md+' of 75 stars':'25 stages');}yb+=gap;
     titleLens(lx,yb,bw,bh,'Microscope filter');yb+=gap;
      button('Leaderboard',lx,yb,Math.min(bw,190),Math.max(40,bh*.8),menuIdx===3,()=>{menuIdx=3;state='board';});
     const rx=SRX,cwid=Math.min(colW-30,302);modeCard(rx,top+30*u,cwid,u);
@@ -2573,8 +2575,8 @@ function drawOverlay_(){
     gt2('KEEP THE CELL BREATHING',cx,cy-236*u,port?Math.min(17*u,(cw-28)/30):17*u,'#9ff5e6',0,700);
     const lx=port?cx:cx-250*u;
     button('Endless',lx,cy-160*u,380*u,74*u,menuIdx===1,()=>selectMode(1),best?'Best '+fmt(best):'Survive the swarm');
-    {const md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-97*u,cy-76*u,186*u,74*u,menuIdx===4,()=>selectMode(4),PM.best?'Best '+fmt(PM.best):'60 seconds');button('Triage',lx+97*u,cy-76*u,186*u,74*u,menuIdx===0,()=>selectMode(0),md?md+' of 75 medals':'25 stages');}
-    titleLens(lx,cy+8*u,380*u,74*u,lensMax()>1?lensMax()+' lenses unlocked':'Tier up to unlock more lenses');
+    {const md=save.med.reduce((a,b)=>a+b,0);button('Pulse',lx-97*u,cy-76*u,186*u,74*u,menuIdx===4,()=>selectMode(4),PM.best?'Best '+fmt(PM.best):'60 seconds');button('Triage',lx+97*u,cy-76*u,186*u,74*u,menuIdx===0,()=>selectMode(0),md?md+' of 75 stars':'25 stages');}
+    titleLens(lx,cy+8*u,380*u,74*u,lensMax()>1?lensMax()+' lenses unlocked':'Finish Triage missions to unlock lenses');
      button('Leaderboard',lx,cy+84*u,240*u,54*u,menuIdx===3,()=>{menuIdx=3;state='board';});
     if(!port)drawBoard(cx+260*u,cy-110*u,19*u);const py=port?-110:60;
     {const sy=cy+(330+py)*u,sw=Math.min(cw-24,560*u);ctx.globalAlpha=.55;rr(cx-sw/2,sy-56*u,sw,112*u,28*u);ctx.fillStyle='rgba(4,7,8,.55)';ctx.fill();ctx.globalAlpha=1;}
@@ -2710,9 +2712,8 @@ function drawOverlay_(){
        ctx.beginPath();ctx.arc(mx,my,rr_,0,TAU);if(got){ctx.fillStyle=cols[k];if(!FAST()){ctx.shadowColor=cols[k];ctx.shadowBlur=12;}ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.35)';ctx.stroke();}
        else{ctx.lineWidth=1.5;ctx.strokeStyle='rgba(255,255,255,.3)';ctx.stroke();}
        ctx.globalAlpha=got?1:.45;capsLbl(nm[k],mx,my+r+12,got?cols[k]:'#cfe8e2','center');ctx.globalAlpha=1;}
-     const next=lastMedal===1?(C.g==='hold'?fmt(C.silver-kills)+' more particles':medalText(C)[1]):lastMedal===2?medalText(C)[0]:'';if(next)gtFit('Next medal: '+next.charAt(0).toLowerCase()+next.slice(1),LX,my+r+34,S?UW*.46:cw-24,S?12.5:16*u,'#9fc8c2',0,600);
-     if(run.lastMissing)run.unlock=3;
-     if(run.unlock)gt2(STRAINS[run.unlock].n+' unlocked',LX,my+r+(next?56:36),S?14:18*u,STRAINS[run.unlock].col,0,800);}
+     const next=lastMedal===1?(C.g==='hold'?(n=>fmt(n)+' more particle'+(n===1?'':'s'))(Math.max(1,C.silverAt-kills)):medalText(C)[1]):lastMedal===2?medalText(C)[0]:'';if(next)gtFit('Next medal: '+next.charAt(0).toLowerCase()+next.slice(1),LX,my+r+34,S?UW*.46:cw-24,S?12.5:16*u,'#9fc8c2',0,600);
+     {const ul=run.unlocks||[];if(ul.length){const nm=ul.map(i=>STRAINS[i].n),t=(nm.length>1?nm.slice(0,-1).join(', ')+' and '+nm[nm.length-1]:nm[0])+' unlocked';gtFit(t,LX,my+r+(next?56:36),S?UW*.46:cw-24,S?14:18*u,STRAINS[ul[0]].col,0,800);}}}
     // right: the numbers
     {const cwd=S?Math.min(UW*.44,320):Math.min(cw-48,420*u),fs=S?14:18*u,rh=S?27:36*u,x=RX-cwd/2,y0=S?pb.y+14:cy-130*u,
        rows=[['Score',fmt(score*easeOut(scrT/.9))],['Survived',fmtT(run.frames*DT)],['Particles cleared',fmt(kills)],
@@ -2802,7 +2803,7 @@ function drawOverlay_(){
     ctx.save();ctx.beginPath();ctx.arc(cx,y-sz*.3,sz*.62*p,0,TAU);ctx.clip();
     ctx.drawImage(inkFrames[lowFx()?0:Math.floor(time*26)%48],cx-sz/2,y-sz*.8,sz,sz);ctx.restore();
     gt2(run.lastMissing?'Symbiote unlocked':'Triage complete',cx,y+sz*.38,22,'#fff',0,800);
-    gt2(save.med.reduce((a,b)=>a+b,0)+' / 75 medals',cx,y+sz*.72,16,'#ffd23a',0,700);
+    gt2(save.med.reduce((a,b)=>a+b,0)+' / 75 stars',cx,y+sz*.72,16,'#ffd23a',0,700);
     button('Strains',cx-76,y+sz*.72+45,142,44,true,openStrains);
     button('Organ map',cx+76,y+sz*.72+45,142,44,false,()=>{state='map';mapRow=0;mapIdx=nextUncleared()});
   }
