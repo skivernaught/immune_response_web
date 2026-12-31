@@ -200,21 +200,30 @@ const triageGoals=[
 // Gold also requires hitting the score with the specified seconds left.
 const silverTask=[6,10,8,265,12, 6,8,10,770,12, 6,8,12,560,12, 6,11,8,560,11, 6,14,12,900,13];
 const goldSpare=[4,5,7,10,6, 3,5,5,5,5, 2,4,3,4,2, 1,2,2,1,1, 1,1,1,3,1];
-const pressure=[0,6,9,12,12, 18,21,24,20,28, 38,40,44,46,50, 54,56,58,30,62, 68,72,76,76,80];
+/* Swarm pressure per stage. Each organ starts just above the previous boss and ramps (was a +10 jump at each organ). */
+const pressure=[0,6,9,12,12, 18,21,24,20,28, 31,34,37,40,44, 48,51,54,30,58, 62,65,68,68,74];
 CELLS.forEach((c,i)=>{[c.min,c.target]=triageGoals[i];c.silver=silverTask[i];c.spare=goldSpare[i]});
+/* Medals. Clear, chain and boss stages end when the job and score are done; finish time sets the medal.
+   Hold stages are survival by design; particles cleared set the medal. Seconds or particles per stage. */
+const medalGold=[10,9,9,460,16, 10,17,12,1270,27, 12,13,18,960,21, 9,15,15,960,23, 11,16,16,1305,9];
+const medalSilver=[14,13,13,360,22, 14,23,17,995,37, 16,18,25,720,28, 13,20,20,750,31, 15,22,22,1020,13];
+/* Task size per stage (buildup HP, chain count, clot HP), set so stages run about 22-40 s (normal) and 35-60 s (boss) for an average player. */
+const taskScale=[3.08,1.86,2.42,1,2.11, 3.68,3.94,2.72,1,2.8, 4.21,3.42,3.17,1,2.94, 5.45,3.1,3.48,1,3.24, 5.44,2.47,3.45,1,3.53];
+CELLS.forEach((c,i)=>{const k=taskScale[i];if(c.g==='clear')c.hp=(c.hp||1)*k;else if(c.g==='chain')c.c=Math.max(1,Math.round(c.c*k));else if(c.g==='boss')c.bhp=k;});
+CELLS.forEach((c,i)=>{c.goldAt=medalGold[i];c.silverAt=medalSilver[i]});
 const fmtT=t=>{t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
 function objText(C){
   const task={clear:'Clear buildup',chain:C.c+' chains at x'+C.k+'+',boss:'Dissolve clot',hold:''}[C.g];
-  return 'Survive '+fmtT(C.min)+'  ·  '+fmt(C.target)+' pts'+(task?'  ·  '+task:'');
+  return C.g==='hold'?'Survive '+fmtT(C.min):task;
 }
 function medalText(C){
  const job={clear:'Purge',chain:'Chains',boss:'Clot'}[C.g];
- return ['Goal with '+C.spare+'s left', C.g==='hold'?'Clear '+fmt(C.silver)+' particles':job+' in '+C.silver+'s','Clear stage']
+ return C.g==='hold'?['Clear '+fmt(C.goldAt)+' particles','Clear '+fmt(C.silverAt)+' particles','Survive '+fmtT(C.min)]:['Clear in '+fmtT(C.goldAt),'Clear in '+fmtT(C.silverAt),'Clear stage']
 }
 function grade(C,work,particles,scored){
- const silver=C.g==='hold'?particles>=C.silver:work!==null&&work<=C.silver*120;
- if(!silver)return 1;
- return scored!==null&&scored<=(C.min-C.spare)*120?3:2
+ if(C.g==='hold')return particles>=C.goldAt?3:particles>=C.silverAt?2:1;
+ const t=(run.work===null?run.frames:run.work)*DT;
+ return t<=C.goldAt?3:t<=C.silverAt?2:1
 }
 function wrapLines(t,maxW,font){ctx.font=font;const w=t.split(' '),out=[];let ln='';for(const x of w){const tr=ln?ln+' '+x:x;if(ctx.measureText(tr).width>maxW&&ln){out.push(ln);ln=x;}else ln=tr;}if(ln)out.push(ln);return out;}
 // ================= save data =================
@@ -245,7 +254,9 @@ try{const s=JSON.parse(localStorage.getItem(SV)||localStorage.getItem(previousSV
   if(Array.isArray(s.med))for(let i=0;i<(old?15:25);i++)save.med[old?order.indexOf(i):i]=clamp(s.med[i]|0,0,3);
   save.tier=clamp(s.tier|0||1,1,99);save.lens=Math.max(0,s.lens|0);if(Array.isArray(s.ms))save.ms=s.ms.filter(m=>m&&typeof m.k==='string'&&typeof m.n==='number').slice(0,3).map(m=>({k:m.k,n:m.n,d:m.d?1:0}));save.strain=clamp(s.strain|0,0,3);}}catch(e){}
 const persist=()=>{try{store(SV,JSON.stringify(save))}catch(e){}};
-const strainOk=i=>i===0||(i===1&&save.unl>=10)||(i===2&&save.unl>=20)||(i===3&&save.med.every(Boolean));
+/* TESTING ONLY: unlocks every stage, strain and lens without touching save data. Set to false before release. */
+const DEV_UNLOCK_ALL=true;
+const strainOk=i=>DEV_UNLOCK_ALL||i===0||(i===1&&save.unl>=10)||(i===2&&save.unl>=20)||(i===3&&save.med.every(Boolean));
 if(!strainOk(save.strain))save.strain=0;
 // Touch: swim toward the finger (finger point re-projected into the world every tick)
 // Touch: ultra-tight 28px floating stick whose center is dragged behind the thumb
@@ -293,7 +304,7 @@ function genMission(tier,taken){const ks=Object.keys(MDEF).filter(k=>!taken.incl
 function fillMissions(){save.ms=save.ms.filter(m=>MDEF[m.k]);while(save.ms.length<3)save.ms.push(genMission(save.tier,save.ms.map(m=>m.k)));}
 fillMissions();
 const LENS=[{n:'Clear',c:''},{n:'Amber',c:'#f2a35e'},{n:'Seafoam',c:'#5fd4bd'},{n:'Indigo',c:'#8c86f2'},{n:'Rose',c:'#f2889f'},{n:'Honey',c:'#ecc65a'},{n:'Coral',c:'#ff8a6a'},{n:'Lilac',c:'#c69df2'},{n:'Mint',c:'#8ff0b0'},{n:'Ember',c:'#ff6a4a'}];
-const LENS_PER=2;const lensMax=()=>Math.min(LENS.length,1+Math.floor((save.tier-1)/LENS_PER));
+const LENS_PER=2;const lensMax=()=>DEV_UNLOCK_ALL?LENS.length:Math.min(LENS.length,1+Math.floor((save.tier-1)/LENS_PER));
 if(save.lens>=lensMax())save.lens=lensMax()-1;
 const banners=[];
 function banner(text,sub,col){banners.push({text,sub,col:col||'#d6ff70',t:0});}
@@ -749,6 +760,47 @@ function guide(x,y,large){
   routeY=clamp(slope,low,high)*span;return true
 }
 /* Independent visual seed. A single cached slide overlay lives as long as its arena. */
+/* Stage landmarks: faint engraved anatomy baked into each stage's arena image once. Visual only, no collision. */
+function landmark(g,A,id,rand,dark,dye,light){
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of A.points){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,w=x1-x0,h=y1-y0,m=Math.min(w,h);
+  g.save();g.lineCap='round';g.lineJoin='round';
+  const ink=(q,k)=>{k=k||1;g.globalAlpha=.34;g.lineWidth=5.5*k;g.strokeStyle=dark;g.stroke(q);g.globalAlpha=.3;g.lineWidth=2*k;g.strokeStyle=light;g.stroke(q)};
+  const wash=(q,a)=>{g.globalAlpha=a||.08;g.fillStyle=dye;g.fill(q)};
+  const P=()=>new Path2D();
+  const circ=(q,x,y,r)=>{q.moveTo(x+r,y);q.arc(x,y,r,0,TAU)};
+  const tree=(q,x,y,a,l,d,bud)=>{const u=x+l*Math.cos(a),v=y+l*Math.sin(a),k=(rand()-.5)*l*.4;q.moveTo(x,y);q.quadraticCurveTo((x+u)/2-k*Math.sin(a),(y+v)/2+k*Math.cos(a),u,v);
+    if(d>1){tree(q,u,v,a-.32-rand()*.4,l*.74,d-1,bud);tree(q,u,v,a+.32+rand()*.4,l*.74,d-1,bud)}else if(bud){for(let j=0;j<3;j++)circ(q,u+(rand()-.5)*l*.5,v+(rand()-.5)*l*.5,bud*(.7+rand()*.6))}};
+  const side=(pts,r,sd)=>pts.map((p,i)=>{const a=pts[Math.min(i+1,pts.length-1)],b=pts[Math.max(i-1,0)],an=Math.atan2(a.y-b.y,a.x-b.x)+sd*Math.PI/2;return{x:p.x+Math.cos(an)*r,y:p.y+Math.sin(an)*r}});
+  const tube=(q,pts,r)=>{const A1=side(pts,r,-1),B1=side(pts,r,1).reverse();[...A1,...B1].forEach((p,i)=>i?q.lineTo(p.x,p.y):q.moveTo(p.x,p.y));q.closePath()};
+  const ell=(q,x,y,rx,ry,rot)=>{q.moveTo(x+rx*Math.cos(rot),y+rx*Math.sin(rot));q.ellipse(x,y,rx,ry,rot,0,TAU)};
+  const quad=(ax,ay,bx,by,ex,ey,n)=>{const a=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;a.push({x:u*u*ax+2*u*t*bx+t*t*ex,y:u*u*ay+2*u*t*by+t*t*ey})}return a};
+  const wave=(n,amp,yy)=>{const a=[];for(let i=0;i<=n;i++){const t=i/n;a.push({x:x0+w*(.08+.84*t),y:yy+amp*Math.sin(t*TAU*1.3+rand()*.3)})}return a};
+  let q=P();
+  switch(id){
+    case 0:{for(let k=0;k<4;k++){ell(q,cx,cy,w*(.18+k*.07),h*(.2+k*.06),.1)}ink(q);const z=P();for(let k=0;k<9;k++){const sx=x0+w*(.15+.7*rand()),sy=y0+h*(.2+.6*rand());z.moveTo(sx,sy);z.bezierCurveTo(sx+40,sy+60,sx-30,sy+110,sx+10,sy+160)}ink(z,.6);break}
+    case 1:{const r=m*.075,hx=r*Math.sqrt(3);for(let row=-4;row<=4;row++)for(let col=-6;col<=6;col++){const X=cx+col*hx+(row&1)*hx/2,Y=cy+row*r*1.5;if(Math.hypot((X-cx)/w,(Y-cy)/h)>.42)continue;for(let k=0;k<=6;k++){const a=Math.PI/6+k*Math.PI/3,px=X+r*Math.cos(a),py=Y+r*Math.sin(a);k?q.lineTo(px,py):q.moveTo(px,py)}}ink(q,.8);break}
+    case 2:{for(let k=0;k<3;k++){const yy=y0+h*(.25+k*.25);const a=wave(40,h*.05,yy);a.forEach((p,i)=>i?q.lineTo(p.x,p.y):q.moveTo(p.x,p.y));for(let i=0;i<a.length;i+=5){circ(q,a[i].x,a[i].y+h*.035,h*.025)}}ink(q);break}
+    case 3:{ell(q,cx-w*.2,cy,w*.2,h*.33,0);ell(q,cx+w*.2,cy,w*.2,h*.33,0);wash(q,.035);ink(q);g.setLineDash([14,18]);const z=P();z.moveTo(cx,y0+h*.12);z.lineTo(cx,y1-h*.12);ink(z,.7);g.setLineDash([]);break}
+    case 5:case 6:{for(let k=0;k<3;k++)tree(q,x0+w*(.12+k*.38),k&1?y0+h*.1:y1-h*.1,k&1?Math.PI/2:-Math.PI/2,m*.2,5,id===6?m*.018:0);ink(q,.8);break}
+    case 7:{const a=wave(30,h*.08,cy);tube(q,a,h*.09);wash(q,.06);ink(q);const z=P();a.forEach((p,i)=>{if(i%2)return;for(const sd of[-1,1])circ(z,p.x,p.y+sd*h*.13,h*.045)});wash(z,.06);ink(z,.6);break}
+    case 8:{for(let c=0;c<5;c++){const X=x0+w*(.15+.7*rand()),Y=y0+h*(.25+.5*rand());for(let k=0;k<9;k++)circ(q,X+(rand()-.5)*m*.16,Y+(rand()-.5)*m*.16,m*(.03+.025*rand()))}wash(q,.07);ink(q,.8);break}
+    case 10:{const a=wave(30,h*.04,cy),r=h*.17;tube(q,a,r);wash(q,.06);ink(q);const z=P();for(let i=5;i<a.length-2;i+=6){const p=a[i];for(const sd of[-1,1]){z.moveTo(p.x-26,p.y+sd*r);z.quadraticCurveTo(p.x+6,p.y+sd*r*.55,p.x+22,p.y+sd*r*.12);z.moveTo(p.x-26,p.y+sd*r);z.quadraticCurveTo(p.x-4,p.y+sd*r*.7,p.x+22,p.y+sd*r*.12)}}wash(z,.05);ink(z,.8);break}
+    case 11:{const r=h*.1,jx=cx-w*.05;tube(q,quad(x0+w*.06,cy,(x0+jx)/2,cy+h*.04,jx,cy,16),r);for(const sd of[-1,1])tube(q,quad(jx,cy,jx+w*.2,cy+sd*h*.05,x1-w*.08,cy+sd*h*.3,16),r*.75);wash(q,.06);ink(q);break}
+    case 12:{const r=h*.085,jx=x0+w*.38;tube(q,quad(x0+w*.05,cy,x0+w*.2,cy-h*.05,jx,cy,14),r);for(const t of[-.36,-.13,.13,.36]){const ex=x1-w*(.1+.08*Math.abs(t)),ey=cy+t*h*1.05;tube(q,quad(jx,cy,jx+w*.15,cy+t*h*.25,ex,ey,14),r*.5);tree(q,ex,ey,Math.atan2(ey-cy,ex-jx),m*.05,2,0)}wash(q,.06);ink(q,.85);break}
+    case 13:{for(let k=0;k<26;k++){const yy=y0+h*(.1+.8*rand()),xx=x0+w*rand()*.7,l=w*(.15+.25*rand());q.moveTo(xx,yy);q.bezierCurveTo(xx+l*.3,yy-8,xx+l*.6,yy+8,xx+l,yy)}ink(q,.6);const z=P();z.moveTo(x0+w*.04,y0+h*.06);z.lineTo(x1-w*.04,y0+h*.06);z.moveTo(x0+w*.04,y1-h*.06);z.lineTo(x1-w*.04,y1-h*.06);ink(z);break}
+    case 15:{const R=m*.38;for(let k=0;k<=6;k++){const a=k*Math.PI/3,px=cx+R*Math.cos(a),py=cy+R*Math.sin(a);k?q.lineTo(px,py):q.moveTo(px,py)}circ(q,cx,cy,m*.05);for(let k=0;k<24;k++){const a=k*TAU/24;q.moveTo(cx+m*.07*Math.cos(a),cy+m*.07*Math.sin(a));q.lineTo(cx+R*.86*Math.cos(a),cy+R*.86*Math.sin(a))}for(let k=0;k<6;k++){const a=k*Math.PI/3;for(let j=0;j<3;j++)circ(q,cx+R*Math.cos(a)+(j-1)*9,cy+R*Math.sin(a)+(j%2)*8,5+j*2)}ink(q,.7);break}
+    case 16:{const a=wave(50,h*.18,cy);a.forEach((p,i)=>i?q.lineTo(p.x,p.y):q.moveTo(p.x,p.y));for(let i=4;i<a.length;i+=4){circ(q,a[i].x,a[i].y,h*.03)}tree(q,cx,cy,-Math.PI/2,m*.16,3,0);tree(q,cx+w*.25,cy,Math.PI/2,m*.14,3,0);ink(q,.75);break}
+    case 17:{for(let k=0;k<14;k++){const a=k*TAU/14,pts=[];for(let i=0;i<=10;i++){const r=m*(.06+.04*i);pts.push({x:cx+r*Math.cos(a+.05*Math.sin(i)),y:cy+r*Math.sin(a+.05*Math.sin(i))})}pts.forEach((p,i)=>{circ(q,p.x,p.y,4+rand()*3)})}circ(q,cx,cy,m*.045);ink(q,.6);break}
+    case 18:{const a=wave(40,h*.1,cy);tube(q,a,h*.035);wash(q,.06);ink(q);const z=P();for(let i=2;i<a.length;i+=3){const p=a[i],sd=i%2?1:-1;z.moveTo(p.x,p.y+sd*h*.035);let X=p.x,Y=p.y+sd*h*.035;for(let j=0;j<4;j++){X+=(rand()-.5)*40;Y+=sd*(18+rand()*16);z.lineTo(X,Y)}}ink(z,.5);break}
+    case 20:{for(let k=0;k<16;k++){const X=x0+w*(.08+.84*k/15);q.moveTo(X,y0+h*.05);q.bezierCurveTo(X+20,y0+h*.2,X-20,y0+h*.28,X+8,y0+h*(.36+.1*rand()));q.moveTo(X,y1-h*.05);q.bezierCurveTo(X-20,y1-h*.2,X+20,y1-h*.28,X-8,y1-h*(.36+.1*rand()))}ink(q,.8);break}
+    case 21:{for(let k=0;k<22;k++){const ax=x0+w*rand(),ay=y0+h*rand(),bx=ax+(rand()-.5)*w*.4,by=ay+(rand()-.5)*h*.5;q.moveTo(ax,ay);q.quadraticCurveTo((ax+bx)/2+(rand()-.5)*60,(ay+by)/2+(rand()-.5)*60,bx,by)}ink(q,1.1);break}
+    case 22:{const px=cx+w*.24;for(const sd of[-1,1]){q.moveTo(cx-w*.18,cy);q.bezierCurveTo(cx-w*.1,cy+sd*h*.3,cx+w*.08,cy+sd*h*.3,cx+w*.12,cy+sd*h*.03);const py=cy+sd*h*.3;circ(q,px,py,m*.035);for(let j=0;j<6;j++){const f=.15+j*.14,t=f,u=1-t,lx=u*u*u*(cx-w*.18)+3*u*u*t*(cx-w*.1)+3*u*t*t*(cx+w*.08)+t*t*t*(cx+w*.12),ly=u*u*u*cy+3*u*u*t*(cy+sd*h*.3)+3*u*t*t*(cy+sd*h*.3)+t*t*t*(cy+sd*h*.03);q.moveTo(lx,ly);q.lineTo(px-m*.025,py-sd*m*.015)}}ink(q,.9);break}
+    case 23:{for(let k=0;k<4;k++){const X=x0+w*(.2+.6*(k&1)),Y=y0+h*(.28+.44*(k>>1));for(let j=0;j<3;j++)circ(q,X,Y,m*(.05+j*.025))}ell(q,cx,cy,w*.42,h*.4,0);ink(q,.8);break}
+    default:q=null
+  }
+  g.restore();g.globalAlpha=1
+}
 function stainArena(){
   const A=tissue,rand=mulberry(7371+cs*73),c=document.createElement('canvas');
   c.width=Math.ceil(W+320);c.height=Math.ceil(H+320);const g=c.getContext('2d');g.translate(160,160);
@@ -796,6 +848,7 @@ function stainArena(){
   }
   g.restore();g.save();g.clip(edge);
   line(edge,24,dye,.21);line(edge,9,light,.33);
+  landmark(g,A,cs,rand,dark,dye,light);
   if(organ===1){
     for(let i=7;i<n;i+=17+(rand()*18|0)){
       const r=ring[i];
@@ -835,6 +888,9 @@ function drawTissue(){
   ctx.drawImage(tissue.sheet,-160,-160);
   const breath=Math.cos(time*TAU/4.5);
   ctx.save();ctx.clip(tissue.edge);
+  if(organ===1&&mode==='campaign'&&!FAST()){const b=Math.sin(time*TAU/4.5),a=Math.abs(b)*.2,g=ctx.createRadialGradient(W/2,H/2,b<0?0:320,W/2,H/2,b<0?420:820);
+    if(b<0){g.addColorStop(0,`rgba(${pal.cy},${a})`);g.addColorStop(1,`rgba(${pal.cy},0)`);}else{g.addColorStop(0,`rgba(${pal.cy},0)`);g.addColorStop(1,`rgba(${pal.cy},${a})`);}
+    ctx.fillStyle=g;ctx.fillRect(-160,-160,W+320,H+320);}
   for(const f of tissue.floaters){
     const phase=time*.41+f.ph,k=organ===1?1-.08*breath:1+beat*.045,z=f.z*k;
     const x=organ===2?(f.x+time*(19+f.z*.6))%W:f.x+15*Math.sin(phase)+(f.x-W/2)*(k-1)*.7;
@@ -1041,6 +1097,8 @@ function director_(dt){
   lysoT-=dt;if(lysoT<=0&&lCount<lTarget){lysoT=spawnLyso()?rnd(2,4):.1;}
   primT-=dt;if(primT<=0){let has=false;for(let j=0;j<VMAX;j++)if(Vs[j]&&Vk[j])has=true;primT=has?2:(spawnVesicle(1)?rnd(16,28):.5);}
   const brk=mode!=='campaign'&&DIR.ph==='breather';
+  /* Triage: clearing calls the next wave. A nearly empty arena brings the next wave in 0.35 s (it still telegraphs), so a fast player's pace is set by skill, not the wave timer. */
+  if(mode==='campaign'&&state==='play'&&waveT>.35&&eCount<Math.max(4,Math.round(waveSize()*.2)))waveT=.35;
   if(!brk){waveT-=dt;if(waveT<=0){spawnWave();const base=mode==='campaign'?Math.max(.85,3-T*.016)*(T<15?1.15:1):Math.max(.62,2.1-heatT()*.011)*(1-.035*Math.min(8,DIR.cyc))*(DIR.ph==='release'?1.9:1);waveT=base*dp.iv;}}
 }
 
@@ -1053,11 +1111,14 @@ function organFx(){
     if(p<lastBeatP){gridForce(W/2,H/2,760,140);if(state==='play'||state==='clearing')A.heart();if(state==='play'&&alive)HX.play('beat');}
     lastBeatP=p;}
 }
+/* Organ forces grow through each organ in Triage (stage 1 gentle, boss strongest). Endless is unchanged (k=1). Enemies only. */
+const ORGAN_K=[[1,1,1,1,1],[1.2,1.5,1.8,2.1,2.3],[1,1,1,1,1],[1,1,1,1,1],[1,1.25,1.5,1.75,2]];
+const ORGAN_RULE=['','Inhale pulls the swarm in. Exhale scatters it.','The current carries the swarm downstream.','','Every heartbeat throws the swarm outward.'];
 function cur(x,y){
-  CX=0;CY=0;
-  if(organ===1){const b=Math.sin(time*TAU/4.5)*95,dx=x-W/2,dy=y-H/2,d=Math.hypot(dx,dy)+1;CX=dx/d*b;CY=dy/d*b;}
+  CX=0;CY=0;const k=mode==='campaign'?ORGAN_K[organ][cs%5]:1;
+  if(organ===1){const b=Math.sin(time*TAU/4.5)*95*k,dx=x-W/2,dy=y-H/2,d=Math.hypot(dx,dy)+1;CX=dx/d*b;CY=dy/d*b;}
   else if(organ===2){CX=140;CY=Math.sin(time*.7+x*.004)*35;}
-  else if(organ===4&&beat>.04){const dx=x-W/2,dy=y-H/2,d=Math.hypot(dx,dy)+1;CX=dx/d*beat*170;CY=dy/d*beat*170;}
+  else if(organ===4&&beat>.04){const dx=x-W/2,dy=y-H/2,d=Math.hypot(dx,dy)+1;CX=dx/d*beat*170*k;CY=dy/d*beat*170*k;}
 }
 
 // ================= game flow =================
@@ -1105,7 +1166,7 @@ function startStage(i){
   if(isBoss){boss.on=true;boss.x=W-170;boss.y=170;if(tissue.id===cs){
     boss.x=1330*scaleMap;boss.y=clamp(280*scaleMap,edgeY(0,boss.x)+144,edgeY(1,boss.x)-144);
     if(projectWall(boss.x,boss.y,125)){boss.x=lx;boss.y=ly;}
-  }boss.vx=boss.vy=0;boss.max=boss.hp=100*(1+o*.2);boss.waveT=3;boss.flash=0;boss.stun=0;boss.r=boss.r0=72+o*4;}
+  }boss.vx=boss.vy=0;boss.max=boss.hp=100*(1+o*.2)*(C.bhp||1);boss.waveT=3;boss.flash=0;boss.stun=0;boss.r=boss.r0=72+o*4;}
   state='play';
 }
 function goStage(i){cs=i;if(i%5===0||state==='map'){setOrgan(Math.floor(i/5));state='chart';overT=0;}else startStage(i);}
@@ -1114,7 +1175,7 @@ function killEnemy(j,sp){if(sp>1)burst(ex[j],ey[j],1,50,200,.25,2);spawnEnergy(e
 function startFever(d){feverT=Math.max(feverT,d);feverMax=feverT;A.fever=true;callout(P.x,P.y-80,PM.on?PT.fever:'HYPER-IMMUNE','#ffb84a',36);A.feverStart();HX.play('success');}
 /* Reconcile earned points before recording competitive runs. */
 const audit={points:0,mult:1};
-const SCORE_RATE=1e6;
+const SCORE_RATE=5e7;
 function verifiedPulse(){return mode==='endless'&&PM.on&&!daily.on&&T>=3&&Number.isFinite(T)&&Number.isSafeInteger(score)&&score>0&&score<=SCORE_RATE*T&&score===audit.points&&mult===audit.mult&&Number.isSafeInteger(mult)&&mult>=1;}
 function verifiedRun(){return mode==='endless'&&!PM.on&&!daily.on&&T>=3&&score<=SCORE_RATE*T&&Number.isFinite(T)&&Number.isSafeInteger(score)&&score>0&&score===audit.points&&mult===audit.mult&&Number.isSafeInteger(mult)&&mult>=1;}
 function graze(x,y,f){
@@ -1187,7 +1248,8 @@ function killBoss(){
 function stageClear(){
   if(state!=='play'||!alive||mode!=='campaign')return;
   if(run.work===null)run.work=run.frames;
-  if(run.time>0||score<CELLS[cs].target)return;
+  if(CELLS[cs].g==='hold'&&run.time>0)return;
+  run.finish=run.frames;
 
   // Freeze the award before the automatic end-of-stage sweep.
   run.award=grade(CELLS[cs],run.work,kills,run.scored);
@@ -1259,7 +1321,7 @@ function flash(msg){flashMsg=msg;flashT=1.6;}
 
 // ================= menu logic =================
 const nextUncleared=()=>{const gap=save.med.findIndex(n=>!n);return gap<0?24:Math.min(gap,maxStage())};
-const maxStage=()=>Math.min(24,save.unl);
+const maxStage=()=>DEV_UNLOCK_ALL?24:Math.min(24,save.unl);
 function cycleLens(d){const n=lensMax();save.lens=(save.lens+d+n)%n;persist();}
 function openStrains(){skinIdx=save.strain;state='strains'}
 function pickStrain(i){
@@ -1575,20 +1637,20 @@ function step(dt){
       const goal=CELLS[cs];run.frames++;
       run.time=Math.max(0,run.max-run.frames*DT);
       const sc=Math.ceil(run.time);
-      if(sc>0&&sc<5&&sc!==hxSec){hxSec=sc;HX.play(sc<=3?'countHi':'count')}
+      if(goal.g==='hold'&&sc>0&&sc<5&&sc!==hxSec){hxSec=sc;HX.play(sc<=3?'countHi':'count')}
       if(sc>=5)hxSec=0;
       if(goal.g==='hold'){
         run.integ=100*run.time/run.max;
         if(!run.time&&run.work===null)run.work=run.frames;
       }
-      if(!run.time&&run.work!==null&&score>=goal.target){stageClear();return}
+      if(!run.time&&run.work!==null){stageClear();return}
     }
   }
   if((state==='play'||state==='clearing')&&alive)updatePlayer(dt/simScale); // steering stays real-time during bullet-time
   if(state==='clearing'){clearT-=dt;if(clearT<=0)finishClear();}
   beatSpawns();updateVesicles(dt);updateLyso(dt);updateBoss(dt);buildHash();updateEnemies(dt);updateEnergy(dt);updateSparks(dt);
   if(mode==='campaign'&&state==='play'&&alive&&run.scored===null&&score>=CELLS[cs].target)run.scored=run.frames;
-  if(mode==='campaign'&&state==='play'&&alive&&run.work!==null&&run.time===0&&score>=CELLS[cs].target)stageClear();
+  if(mode==='campaign'&&state==='play'&&alive&&run.work!==null&&(CELLS[cs].g!=='hold'||run.time===0))stageClear();
 }
 
 // ================= rendering =================
@@ -1899,8 +1961,8 @@ function drawGoal(cx,y,sc){const C=CELLS[cs],o=Math.floor(cs/5),isB=C.g==='boss'
   run.di=run.di==null?run.integ:run.di+(run.integ-run.di)*.16;
   const col=isB?'#ff7ad8':C.g==='chain'?'#ffd84a':C.g==='hold'?ORGANS[o].mem:ORGANS[o].mem,lab={clear:'BUILDUP',boss:'CLOT',chain:'CHAINS  x'+C.k+'+',hold:'PARTICLES'}[C.g];
   capsLbl(lab,x,ly,'rgba(225,245,240,.75)','left');
-  let val;if(run.work!==null&&C.g!=='hold')val='DONE';else if(C.g==='chain')val=run.prog+' / '+C.c;else if(C.g==='hold')val=kills>=C.silver?fmt(kills)+'  silver':fmt(kills)+' / '+fmt(C.silver);else val=Math.ceil(run.integ)+'%';
-  gt2(val,x+w,ly,13*sc,C.g==='hold'&&kills>=C.silver?'#c9d4d2':'#ffffff',0,800,'right');
+  let val;if(run.work!==null&&C.g!=='hold')val='DONE';else if(C.g==='chain')val=run.prog+' / '+C.c;else if(C.g==='hold')val=kills>=C.goldAt?fmt(kills)+'  gold':kills>=C.silverAt?fmt(kills)+' / '+fmt(C.goldAt):fmt(kills)+' / '+fmt(C.silverAt);else val=Math.ceil(run.integ)+'%';
+  gt2(val,x+w,ly,13*sc,C.g==='hold'&&kills>=C.goldAt?'#ffd23a':C.g==='hold'&&kills>=C.silverAt?'#dfe6e8':'#ffffff',0,800,'right');
   // meter
   if(C.g!=='chain'){ctx.fillStyle='rgba(0,0,0,.5)';rr(x,my-mh/2,w,mh,mh/2);ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.14)';ctx.stroke();}
   if(C.g==='chain'){const g=3,sw=(w-g*(C.c-1))/C.c,fl=clamp((time-(run.pt||-9))/.45,0,1);
@@ -1908,14 +1970,12 @@ function drawGoal(cx,y,sc){const C=CELLS[cs],o=Math.floor(cs/5),isB=C.g==='boss'
       rr(sx,my-mh/2,sw,mh,mh/2);ctx.fillStyle=on?(fresh?`rgba(255,255,255,${1-fl*.6})`:col):'rgba(0,0,0,.5)';ctx.fill();if(!on){ctx.lineWidth=1.2;ctx.strokeStyle='rgba(255,216,74,.45)';ctx.stroke();}
       if(fresh){ctx.globalAlpha=1-fl;ctx.lineWidth=2;ctx.strokeStyle=col;rr(sx-3*fl*4,my-mh/2-3*fl*4,sw+6*fl*4,mh+6*fl*4,mh);ctx.stroke();ctx.globalAlpha=1;}}}
   else{const f=clamp(run.di/100,0,1);if(f>0){rr(x,my-mh/2,Math.max(mh,w*f),mh,mh/2);ctx.fillStyle=col;ctx.fill();}}
-  const t=run.time;
-  gt2(t?fmtT(Math.ceil(t)):'TIME OK',x+w+14*sc,y+1,(t?17:11)*sc,t?'#f3e6d4':'#aeefb0',0,800,'left');
+  if(C.g==='hold'){const t=run.time;gt2(t?fmtT(Math.ceil(t)):'TIME OK',x+w+14*sc,y+1,(t?17:11)*sc,t?'#f3e6d4':'#aeefb0',0,800,'left');}
+  else{const e=run.frames*DT;gt2(fmtT(Math.floor(e)),x+w+14*sc,y+1,17*sc,e<=C.goldAt?'#ffd23a':e<=C.silverAt?'#dfe6e8':'#d79a62',0,800,'left');}
 }
 function triageScore(x,y,fs){
-  const target=CELLS[cs].target,met=score>=target,width=Math.max(80,cw*.32-x-18);
-  gtFit(fmt(met?score:dispScore),x,y-3,width,fs,'#d6fff8',0,800,'left');
-  const early=run.scored!==null&&run.scored<=(CELLS[cs].min-CELLS[cs].spare)*120;
-  gtFit(met?(early?'EARLY GOAL':'SCORE MET'):'GOAL '+fmt(target),x,y+fs*.65+1,width,hudC?11:13,met?'#aeefb0':'#ffe9a8',0,800,'left');
+  const width=Math.max(80,cw*.32-x-18);
+  gtFit(fmt(dispScore),x,y-3,width,fs,'#d6fff8',0,800,'left');
 }
 function drawHUD(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textBaseline='middle';
@@ -2157,7 +2217,7 @@ function medals(cx,cy,n,r,anim){for(let i=0;i<3;i++){const k=anim?easeBack((scrT
 const MODES={
   0:{t:'TRIAGE',c:'#ff7ae0',d:['Five failing organs. Twenty-five cells.','Purge the infection, dissolve the clots,','bring Patient 0417 back from the edge.']},
   1:{t:'ENDLESS',c:'#7ff6e2',d:['Draw the swarm. Swim through a vent','to trigger a chain reaction.','Survive as long as you can.']},
-  4:{t:'PULSE',c:'#ffd23a',d:['Sixty seconds of pure chain-popping.','No instant death. Hits shave the clock.','Keep the combo alive.']},
+  4:{t:'PULSE',c:'#ffd23a',d:['Sixty seconds of pure chain-popping.','No instant death. Hits shave the clock.','Combo stops the clock.']},
   2:{t:'MICROSCOPE LENS',c:'#c9b8ff',d:['Swap the lab stain on the slide.','Climb tiers to unlock new optics.']},
   3:{t:'LEADERBOARD',c:'#9ff5e6',d:['Your heaviest runs on this device','and live Game Center scores.']}};
 function modeCard(cx,top,w,u){const m=MODES[menuIdx]||MODES[0],x=cx-w/2;let y=top;
@@ -2171,7 +2231,7 @@ function modeCard(cx,top,w,u){const m=MODES[menuIdx]||MODES[0],x=cx-w/2;let y=to
   const row=(k,v,hi)=>{gt2(k,x+2,y,12,'#b9d8d2',0,700,'left');gt2(v,x+w-2,y,13.5,hi?'#ffd23a':'#effffb',0,800,'right');ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(x+2,y+11,w-4,1);y+=24;};
   if(menuIdx===0){const md=save.med.reduce((a,b)=>a+b,0);row('Medals',md+' / 75',md>=75);row('Cells cleared',save.med.filter(Boolean).length+' / 25');row('Strain',STRAINS[save.strain].n);}
   else if(menuIdx===1){const bd=board||[],lt=Math.max(0,...bd.map(r=>r.t||0)),tm=Math.max(0,...bd.map(r=>r.m||0));row('Personal best',best?fmt(best):'\u2014',!!best);row('Longest run',lt?Math.floor(lt/60)+':'+String(lt%60).padStart(2,'0'):'\u2014');row('Top multiplier',tm?'x'+tm:'\u2014');}
-  else if(menuIdx===4){row('Personal best',PM.best?fmt(PM.best):'\u2014',!!PM.best);row('Deepest tissue',PM.best?ORGANS[Math.min(4,PM.bestArea)].n:'\u2014');row('Time limit','60 s');}
+  else if(menuIdx===4){row('Personal best',PM.best?fmt(PM.best):'\u2014',!!PM.best);row('Deepest tissue',PM.best?ORGANS[Math.min(4,PM.bestArea)].n:'\u2014');row('Starting clock','60 s');}
   else if(menuIdx===2){row('Current lens',LENS[save.lens].n);row('Unlocked',lensMax()+' / '+LENS.length);}
   else if(menuIdx===3){const bd=board||[];bd.slice(0,4).forEach((r,i)=>row((i+1)+'.  '+(r.n||r.name||'---'),fmt(r.s||r.score||0),i===0));if(!bd.length)row('Top score','No runs yet');}
   return y;}
@@ -2275,7 +2335,7 @@ function drawHome(){
  gtFit(mode.t,x,head,inner-24,small?14:16,mode.c,0,900,'left');
  line(x,head+15*f,x+inner,head+15*f,'#bdf9f130',1);
  line(x,head+15*f,x+37,head+15*f,mode.c,2);
- const body=menuIdx===4?'Sixty seconds of pure chain-popping. No instant death. Hits shave the clock. Keep the combo alive.':
+ const body=menuIdx===4?'Sixty seconds of pure chain-popping. No instant death. Hits shave the clock. Combo stops the clock.':
  menuIdx===0?'Five failing organs. Twenty-five cells. Purge the infection, dissolve the clots, bring Patient 0417 back from the edge.':
  menuIdx===2?(selected?'Swap the lab stain on the slide. Climb tiers to unlock new optics.':'Swap the lab stain on the slide. Climb tiers to unlock new optics.'):
  menuIdx===3?'Your heaviest runs on this device and live Game Center scores.':
@@ -2294,7 +2354,7 @@ function drawHome(){
   const longest=Math.max(0,...board.map(r=>r.t||0)),multi=Math.max(0,...board.map(r=>r.m||0));
   row(0,'Personal best',best?fmt(best):'—',best>0);row(1,'Longest run',longest?fmtT(longest):'—');row(2,'Top multiplier',multi?'×'+fmt(multi):'—');
  }else if(menuIdx===0){row(0,'Medals',medalsWon+' / 75');row(1,'Cells cleared',save.med.filter(Boolean).length+' / 25');row(2,'Strain',STRAINS[save.strain].n)}
- else if(menuIdx===4){row(0,'Personal best',PM.best?fmt(PM.best):'—',PM.best>0);row(1,'Deepest tissue',PM.best?ORGANS[Math.min(4,PM.bestArea)].n:'—');row(2,'Time limit','60 s')}
+ else if(menuIdx===4){row(0,'Personal best',PM.best?fmt(PM.best):'—',PM.best>0);row(1,'Deepest tissue',PM.best?ORGANS[Math.min(4,PM.bestArea)].n:'—');row(2,'Starting clock','60 s')}
  else if(menuIdx===2){row(0,'Current lens',LENS[save.lens].n);row(1,'Unlocked',lensMax()+' / '+LENS.length);row(2,'Triage tier',save.tier)}
  else if(board.length)board.slice(0,3).forEach((r,i)=>row(i,'#'+(i+1)+'   '+fmtT(r.t||0),fmt(r.s),i===0));else row(0,'Top score','—');
  const fw=Math.min(w,bw),fx=lx-fw/2;
@@ -2437,7 +2497,7 @@ function drawOverlay_(){
     dim(.78);const o=Math.floor(cs/5),sub=cs%5,O=ORGANS[o],C=CELLS[cs],S=short||port,
       w=Math.min(S?620:760,cw-Math.max(safe.l,safe.r)*2-24),pd=S?22:32,x=cx-w/2,
       fT=S?26:40,fN=S?14:18,fO=S?15:19,fM=S?12.5:15,lh=fN*1.4;
-    const nl=(sub===0?O.chart:[C.note,C.tip]).flatMap(line=>wrapLines(line,w-pd*2,`600 ${fN}px ${FONT}`)),h=pd+16+14+fT+12+nl.length*lh+18+fO+16+fM*2.6+pd+(touch.used?0:20);
+    const nl=(sub===0?O.chart:[C.note,C.tip].concat(ORGAN_RULE[o]?[ORGAN_RULE[o]]:[])).flatMap(line=>wrapLines(line,w-pd*2,`600 ${fN}px ${FONT}`)),h=pd+16+14+fT+12+nl.length*lh+18+fO+16+fM*2.6+pd+(touch.used?0:20);
     const y=clamp(cy-h/2,Math.max(safe.t,8),ch-h-Math.max(safe.b,8)),ent=easeOut(scrT/.35);
     ctx.save();ctx.translate(0,(1-ent)*18);ctx.globalAlpha=ent;
     ctx.fillStyle='rgba(239,246,244,.97)';rr(x,y,w,h,10);ctx.fill();ctx.save();rr(x,y,w,h,10);ctx.clip();ctx.fillStyle=O.mem2;ctx.fillRect(x,y,w,6);ctx.restore();
@@ -2472,8 +2532,8 @@ function drawOverlay_(){
     // right: the numbers
     {const cwd=S?Math.min(UW*.44,320):Math.min(cw-48,420*u),fs=S?14:18*u,rh=S?27:36*u,x=RX-cwd/2,y0=S?pb.y+14:cy-130*u,
        rows=[['Score',fmt(score*easeOut(scrT/.9))],['Survived',fmtT(run.frames*DT)],['Particles cleared',fmt(kills)],
-         ['Score goal',run.scored===null?'Reached':(Math.ceil(run.scored*100/120)/100).toFixed(2)+'s'],
-         C.g==='hold'?['Best chain','×'+R2.chain]:['Task time',(Math.ceil(run.work*100/120)/100).toFixed(2)+'s']],
+         ['Best chain','×'+R2.chain],
+         C.g==='hold'?['Medal','Particles']:['Task time',(Math.ceil(run.work*100/120)/100).toFixed(2)+'s']],
        h=18+rows.length*rh;
      ctx.fillStyle='rgba(5,8,8,.68)';rr(x,y0,cwd,h,14);ctx.fill();
      rows.forEach(([label,value],k)=>{
@@ -2495,7 +2555,7 @@ function drawOverlay_(){
     if(hook)gtFit(hook,LX,S?pb.y+118:cy-40*u,S?UW*.46:cw-24,S?16:26*u,'#ffd84a',0,800);
     button('Retry',LX,S?pb.y+176:cy+40*u,S?Math.min(260,cw*.4):Math.min(340*u,cw-48),S?52:78*u,true,()=>confirm(),touch.used?'or tap anywhere':'Space · R · A');
     gt2(touch.used?'':'Esc or B for the organ map',LX,S?pb.y+214:cy+100*u,S?12:16*u,'#9fc8c2',0,600);
-    {const C=CELLS[cs],mw=S?Math.min(UW*.44,360):Math.min(cw-24,520*u),tx=S?SRX-mw/2:cx-mw/2,ty=S?pb.y+40:cy+150*u,fs=S?13.5:17*u,ls=wrapLines(run.work===null?C.tip:score<C.target?"Draw a larger swarm through the next vent. Collect the energy before the next chain.":"Score reached. Keep moving until the timer hits zero.",mw-36,`600 ${fs}px ${FONT}`),bh2=50+ls.length*fs*1.45;
+    {const C=CELLS[cs],mw=S?Math.min(UW*.44,360):Math.min(cw-24,520*u),tx=S?SRX-mw/2:cx-mw/2,ty=S?pb.y+40:cy+150*u,fs=S?13.5:17*u,ls=wrapLines(C.tip,mw-36,`600 ${fs}px ${FONT}`),bh2=50+ls.length*fs*1.45;
       ctx.fillStyle='rgba(5,8,8,.66)';rr(tx,ty,mw,bh2,14);ctx.fill();ctx.fillStyle=ORGANS[Math.floor(cs/5)].mem;rr(tx,ty,4,bh2,2);ctx.fill();
       gt2('ATTENDING’S NOTE',tx+18,ty+22,S?10.5:12*u,ORGANS[Math.floor(cs/5)].mem,0,800,'left');
       ls.forEach((l,k)=>gt2(l,tx+18,ty+46+k*fs*1.45,fs,'#e6f3f0',0,600,'left'));}
